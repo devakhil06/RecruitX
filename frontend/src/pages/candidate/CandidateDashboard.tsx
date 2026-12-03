@@ -1,4 +1,4 @@
-
+import { Link } from 'react-router-dom'
 const recommendedRoles = [
   {
     title: 'Frontend Developer',
@@ -47,7 +47,14 @@ function CandidateDashboard() {
       <h1 className="mb-6 text-3xl font-bold text-blue-700">
         Candidate Portal
       </h1>
-
+      <div className="mb-6">
+        <Link
+          to="/candidate/resume-upload"
+          className="inline-block rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
+        >
+          <span>📄 Upload Resume</span>
+        </Link>
+      </div>
       {/* Recommended Roles */}
       <div className="mb-6 rounded-xl border border-gray-300 bg-white p-6">
         <h2 className="mb-4 text-xl font-semibold text-gray-800">

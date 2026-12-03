@@ -5,6 +5,7 @@ import Signup from './pages/auth/Signup'
 import CandidateDashboard from './pages/candidate/CandidateDashboard'
 import RecruiterDashboard from './pages/recruiter/RecruiterDashboard'
 import SkillReview from './pages/candidate/SkillReview'
+import ResumeUpload from './pages/candidate/ResumeUpload'
 
 function App() {
   return (
@@ -27,6 +28,7 @@ function App() {
         path="/recruiter/dashboard"
         element={<RecruiterDashboard />}
       />
+      <Route path="/candidate/resume-upload" element={<ResumeUpload />} />
     </Routes>
   )
 }
