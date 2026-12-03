@@ -1,20 +1,24 @@
 
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import AuthLayout from '../../components/auth/AuthLayout'
 import AuthInput from '../../components/auth/AuthInput'
+import authService from '../../services/authService'
 
 function Signup() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [role, setRole] = useState('candidate')
+  const [role, setRole] = useState<'candidate' | 'recruiter'>('candidate')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const navigate = useNavigate()
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     setMessage('')
@@ -30,9 +34,38 @@ function Signup() {
       return
     }
 
-    setMessage(
-      `Signup interface is ready for ${role}. Backend integration is pending.`
-    )
+    setLoading(true)
+
+    try {
+      await authService.register({
+        full_name: name,
+        email,
+        password,
+        role,
+      })
+
+      setMessage('Account created successfully! Redirecting to login...')
+
+      setTimeout(() => {
+        navigate('/login')
+      }, 1500)
+
+    } catch (error) {
+      const apiError = error as {
+        response?: {
+          data?: {
+            detail?: string
+          }
+        }
+      }
+
+      setError(
+        apiError.response?.data?.detail ||
+        'Registration failed. Please try again.'
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -75,7 +108,9 @@ function Signup() {
 
           <select
             value={role}
-            onChange={(event) => setRole(event.target.value)}
+            onChange={(event) =>
+              setRole(event.target.value as 'candidate' | 'recruiter')
+            }
             className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
           >
             <option value="candidate">Candidate</option>
@@ -106,16 +141,17 @@ function Signup() {
         )}
 
         {message && (
-          <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-700">
+          <p className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
             {message}
           </p>
         )}
 
         <button
           type="submit"
-          className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700"
+          disabled={loading}
+          className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Create account
+          {loading ? 'Creating account...' : 'Create account'}
         </button>
 
       </form>

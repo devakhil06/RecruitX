@@ -7,7 +7,15 @@ interface ProtectedRouteProps {
 }
 
 function ProtectedRoute({ allowedRole }: ProtectedRouteProps) {
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, isLoading } = useAuth()
+
+  if (isLoading) {
+    return (
+      <p className="p-6 text-center text-gray-600">
+        Checking authentication...
+      </p>
+    )
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />

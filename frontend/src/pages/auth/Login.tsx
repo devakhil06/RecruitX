@@ -1,21 +1,64 @@
 
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import AuthLayout from '../../components/auth/AuthLayout'
 import AuthInput from '../../components/auth/AuthInput'
+import authService from '../../services/authService'
+import { useAuth } from '../../context/AuthContext'
 
 function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const navigate = useNavigate()
+  const { login } = useAuth()
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    setMessage(
-      'Login interface is ready. Backend authentication integration is pending.'
-    )
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const response = await authService.login({
+        email,
+        password,
+      })
+
+      login(
+        {
+          id: response.user.id,
+          full_name: response.user.full_name,
+          email: response.user.email,
+          role: response.user.role,
+        },
+        response.access_token
+      )
+
+      if (response.user.role === 'candidate') {
+        navigate('/candidate/dashboard')
+      } else if (response.user.role === 'recruiter') {
+        navigate('/recruiter/dashboard')
+      }
+    } catch (error) {
+      const apiError = error as {
+        response?: {
+          data?: {
+            detail?: string
+          }
+        }
+      }
+
+      setMessage(
+        apiError.response?.data?.detail ||
+        'Login failed. Please try again.'
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -35,7 +78,6 @@ function Login() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5">
-
         <AuthInput
           label="Email address"
           type="email"
@@ -64,18 +106,18 @@ function Login() {
         </div>
 
         {message && (
-          <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-700">
+          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
             {message}
           </p>
         )}
 
         <button
           type="submit"
-          className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700"
+          disabled={loading}
+          className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Sign in
+          {loading ? 'Signing in...' : 'Sign in'}
         </button>
-
       </form>
     </AuthLayout>
   )

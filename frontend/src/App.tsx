@@ -1,7 +1,11 @@
+
 import { Routes, Route, Navigate } from 'react-router-dom'
 
 import Login from './pages/auth/Login'
 import Signup from './pages/auth/Signup'
+
+import ProtectedRoute from './components/ProtectedRoute'
+
 import CandidateDashboard from './pages/candidate/CandidateDashboard'
 import RecruiterDashboard from './pages/recruiter/RecruiterDashboard'
 import SkillReview from './pages/candidate/SkillReview'
@@ -16,49 +20,34 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
+
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
 
+      {/* Candidate protected routes */}
       <Route
-        path="/candidate/dashboard"
-        element={<CandidateDashboard />}
-      />
+        path="/candidate"
+        element={<ProtectedRoute allowedRole="candidate" />}
+      >
+        <Route path="dashboard" element={<CandidateDashboard />} />
+        <Route path="skill-review" element={<SkillReview />} />
+        <Route path="resume-upload" element={<ResumeUpload />} />
+        <Route path="job-matching" element={<JobMatching />} />
+        <Route path="interview-preparation" element={<InterviewPreparation />} />
+      </Route>
 
+      {/* Recruiter protected routes */}
       <Route
-        path="/candidate/skill-review"
-        element={<SkillReview />}
-      />
+        path="/recruiter"
+        element={<ProtectedRoute allowedRole="recruiter" />}
+      >
+        <Route path="dashboard" element={<RecruiterDashboard />} />
+        <Route path="job-configuration" element={<JobConfiguration />} />
+        <Route path="assessment-rubric" element={<AssessmentRubric />} />
+        <Route path="interview-designer" element={<InterviewDesigner />} />
+      </Route>
 
-      <Route
-        path="/recruiter/dashboard"
-        element={<RecruiterDashboard />}
-      />
-      <Route path="/candidate/resume-upload" element={<ResumeUpload />} />
-      <Route
-        path="/recruiter/job-configuration"
-        element={<JobConfiguration />}
-      />
-
-      <Route
-        path="/recruiter/assessment-rubric"
-        element={<AssessmentRubric />}
-      />
-
-      <Route
-        path="/recruiter/interview-designer"
-        element={<InterviewDesigner />}
-      />
-
-      <Route
-        path="/candidate/job-matching"
-        element={<JobMatching />}
-      />
-
-      <Route
-        path="/candidate/interview-preparation"
-        element={<InterviewPreparation />}
-      />
-
+      <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   )
 }
