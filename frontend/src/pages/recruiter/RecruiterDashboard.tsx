@@ -1,4 +1,4 @@
-
+import { Link } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
 
 function RecruiterDashboard() {
@@ -42,7 +42,7 @@ function RecruiterDashboard() {
     },
   ]
 
-  
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
@@ -68,6 +68,32 @@ function RecruiterDashboard() {
       <h1 className="mb-6 text-3xl font-bold text-blue-700">
         Recruiter Portal
       </h1>
+      <div className="mb-6">
+        <Link
+          to="/recruiter/job-configuration"
+          className="inline-block rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
+        >
+          + Configure New Job
+        </Link>
+      </div>
+
+      <div className="mb-6">
+        <Link
+          to="/recruiter/assessment-rubric"
+          className="inline-block rounded-lg bg-purple-600 px-6 py-3 font-medium text-white hover:bg-purple-700"
+        >
+          Configure Assessment Rubric
+        </Link>
+      </div>
+
+      <div className="mb-6">
+        <Link
+          to="/recruiter/interview-designer"
+          className="inline-block rounded-lg bg-purple-600 px-6 py-3 font-medium text-white hover:bg-purple-700"
+        >
+          AI Interviewer Designer
+        </Link>
+      </div>
 
       {/* New Job */}
       <div className="mb-6 rounded-xl border border-gray-300 bg-white p-6">

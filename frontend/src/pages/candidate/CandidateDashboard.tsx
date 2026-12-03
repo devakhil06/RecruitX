@@ -55,6 +55,25 @@ function CandidateDashboard() {
           <span>📄 Upload Resume</span>
         </Link>
       </div>
+
+      <div className="mb-6">
+        <Link
+          to="/candidate/job-matching"
+          className="inline-block rounded-lg bg-purple-600 px-6 py-3 font-medium text-white hover:bg-purple-700"
+        >
+          Explore Job Matches
+        </Link>
+      </div>
+
+      <div className="mb-6">
+        <Link
+          to="/candidate/interview-preparation"
+          className="inline-block rounded-lg bg-green-600 px-6 py-3 font-medium text-white hover:bg-green-700"
+        >
+          Prepare for AI Interview
+        </Link>
+      </div>
+      
       {/* Recommended Roles */}
       <div className="mb-6 rounded-xl border border-gray-300 bg-white p-6">
         <h2 className="mb-4 text-xl font-semibold text-gray-800">
@@ -95,7 +114,7 @@ function CandidateDashboard() {
 
       {/* Remaining dashboard sections */}
       <div className="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-        
+
         <div className="rounded-xl border border-gray-300 bg-white p-6">
           <h2 className="mb-4 text-xl font-semibold text-gray-800">
             Open Roles
