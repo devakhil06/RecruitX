@@ -1,9 +1,8 @@
-
-import { Routes, Route, Navigate } from 'react-router-dom'
-
+import { useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Login from './pages/auth/Login'
 import Signup from './pages/auth/Signup'
-
+import Home from './pages/home/Home'
 import ProtectedRoute from './components/ProtectedRoute'
 
 import CandidateDashboard from './pages/candidate/CandidateDashboard'
@@ -16,11 +15,33 @@ import InterviewDesigner from './pages/recruiter/InterviewDesigner'
 import JobMatching from './pages/candidate/JobMatching'
 import InterviewPreparation from './pages/candidate/InterviewPreparation'
 
+
 function App() {
+  const { pathname } = useLocation()
+
+useEffect(() => {
+  const pageTitles: Record<string, string> = {
+    '/': 'Home',
+    '/login': 'Login',
+    '/signup': 'Sign Up',
+    '/candidate/dashboard': 'Candidate Dashboard',
+    '/candidate/skill-review': 'Skill Review',
+    '/candidate/resume-upload': 'Resume Upload',
+    '/candidate/job-matching': 'Job Matching',
+    '/candidate/interview-preparation': 'Interview Preparation',
+    '/recruiter/dashboard': 'Recruiter Dashboard',
+    '/recruiter/job-configuration': 'Job Configuration',
+    '/recruiter/assessment-rubric': 'Assessment Rubric',
+    '/recruiter/interview-designer': 'Interview Designer',
+  }
+
+  document.title = pathname === '/'
+    ? 'RecruitX'
+    : pageTitles[pathname] || 'RecruitX'
+}, [pathname])
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
-
+      <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
 
