@@ -4,10 +4,10 @@ from app.database import engine
 from fastapi import FastAPI
 from app.models.user import User
 from app.database import Base, engine
-Base.metadata.create_all(bind=engine)
 from app.routers.auth import router as auth_router
-from sqlalchemy import text
-from app.database import engine
+from app.models.resume import Resume
+from app.routers.resumes import router as resumes_router
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="RecruitX API",
@@ -24,6 +24,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(resumes_router)
 
 @app.get("/")
 def home():
