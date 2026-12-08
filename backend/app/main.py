@@ -1,3 +1,5 @@
+from dotenv import load_dotenv
+load_dotenv()
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from app.database import engine
@@ -7,6 +9,7 @@ from app.database import Base, engine
 from app.routers.auth import router as auth_router
 from app.models.resume import Resume
 from app.routers.resumes import router as resumes_router
+from app.routers.interviews import router as interviews_router
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
@@ -25,6 +28,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(resumes_router)
+app.include_router(interviews_router)
 
 @app.get("/")
 def home():

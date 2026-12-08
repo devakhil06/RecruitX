@@ -14,6 +14,7 @@ import AssessmentRubric from './pages/recruiter/AssessmentRubric'
 import InterviewDesigner from './pages/recruiter/InterviewDesigner'
 import JobMatching from './pages/candidate/JobMatching'
 import InterviewPreparation from './pages/candidate/InterviewPreparation'
+import InterviewRoom from './pages/candidate/InterviewRoom'
 
 
 function App() {
@@ -29,6 +30,7 @@ useEffect(() => {
     '/candidate/resume-upload': 'Resume Upload',
     '/candidate/job-matching': 'Job Matching',
     '/candidate/interview-preparation': 'Interview Preparation',
+    '/candidate/interview-room': 'AI Interview Room',
     '/recruiter/dashboard': 'Recruiter Dashboard',
     '/recruiter/job-configuration': 'Job Configuration',
     '/recruiter/assessment-rubric': 'Assessment Rubric',
@@ -55,6 +57,7 @@ useEffect(() => {
         <Route path="resume-upload" element={<ResumeUpload />} />
         <Route path="job-matching" element={<JobMatching />} />
         <Route path="interview-preparation" element={<InterviewPreparation />} />
+        <Route path="interview-room" element={<InterviewRoom />} />
       </Route>
 
       {/* Recruiter protected routes */}
