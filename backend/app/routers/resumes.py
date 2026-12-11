@@ -19,6 +19,7 @@ from app.models.resume import Resume
 from app.models.resume_profile import ResumeProfile
 from app.models.user import User
 from app.routers.auth import require_role
+from app.schemas.resume import ProjectUpdate
 
 logger = logging.getLogger(__name__)
 
@@ -183,6 +184,58 @@ def get_my_resume(
         "content_type": resume.content_type
     }
     
+@router.put("/my-profile/projects")
+def update_my_projects(
+    project_data: ProjectUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("candidate"))
+):
+    result = (
+        db.query(Resume, ResumeProfile)
+        .join(
+            ResumeProfile,
+            Resume.id == ResumeProfile.resume_id
+        )
+        .filter(Resume.user_id == current_user.id)
+        .order_by(Resume.uploaded_at.desc())
+        .first()
+    )
+
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail="No resume profile found"
+        )
+
+    resume, profile = result
+
+    if profile.processing_status != "completed":
+        raise HTTPException(
+            status_code=400,
+            detail="Resume processing is not completed"
+        )
+
+    profile.projects = [
+        project.model_dump()
+        for project in project_data.projects
+    ]
+
+    try:
+        db.commit()
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to update candidate projects")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to save project changes"
+        )
+
+    return {
+        "message": "Projects updated successfully",
+        "projects": profile.projects
+    }
+    
 @router.get("/download")
 def download_my_resume(
     db: Session = Depends(get_db),
@@ -247,6 +300,7 @@ def get_my_resume_profile(
         "skills": profile.skills or [],
         "education": profile.education or [],
         "experience": profile.experience or [],
+        "projects": profile.projects or [],
         "evidence_snippets": profile.evidence_snippets or [],
         "processing_error": profile.processing_error,
         "processed_at": profile.processed_at

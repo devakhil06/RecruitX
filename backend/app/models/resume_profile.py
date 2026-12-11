@@ -34,6 +34,7 @@ class ResumeProfile(Base):
     skills = Column(JSON, nullable=True)
     education = Column(JSON, nullable=True)
     experience = Column(JSON, nullable=True)
+    projects = Column(JSON, nullable=True)
 
     # Original text snippets supporting extracted claims.
     evidence_snippets = Column(JSON, nullable=True)

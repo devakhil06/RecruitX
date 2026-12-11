@@ -148,6 +148,112 @@ def extract_experience_evidence(text: str) -> list:
     return experience
 
 
+PROJECT_HEADINGS = {
+    "PROJECTS",
+    "PERSONAL PROJECTS",
+}
+
+PROJECT_LINK_PATTERN = re.compile(
+    r"^(github|live demo)(\s*\|\s*(github|live demo))*$",
+    re.IGNORECASE,
+)
+
+TECHNOLOGIES_PATTERN = re.compile(
+    r"^\s*technologies\s*:\s*(.*)$",
+    re.IGNORECASE,
+)
+
+
+def extract_project_evidence(text: str) -> list:
+    """
+    Extract project titles, technologies and descriptions
+    from the resume's Projects section.
+    """
+
+    projects = []
+    inside_projects = False
+    current_project = None
+
+    def save_project():
+        if current_project:
+            current_project["description"] = " ".join(
+                current_project.pop("description_points")
+            )
+            projects.append(current_project.copy())
+
+    for line in text.splitlines():
+        line = line.strip()
+
+        if not line:
+            continue
+
+        heading = normalize_heading(line)
+
+        if heading in PROJECT_HEADINGS:
+            inside_projects = True
+            continue
+
+        if inside_projects and heading in OTHER_SECTION_HEADINGS:
+            save_project()
+            break
+
+        if not inside_projects:
+            continue
+
+        # Ignore GitHub and demo links.
+        if PROJECT_LINK_PATTERN.match(line):
+            continue
+
+        # Extract technologies.
+        technology_match = TECHNOLOGIES_PATTERN.match(line)
+
+        if technology_match:
+            if current_project is not None:
+                technology_text = technology_match.group(1)
+
+                # Remove link labels that may appear on the same line.
+                technology_text = re.sub(
+                    r"\b(GitHub|Live Demo)\b",
+                    "",
+                    technology_text,
+                    flags=re.IGNORECASE,
+                )
+
+                current_project["technologies"] = [
+                    item.strip()
+                    for item in technology_text.split(",")
+                    if item.strip()
+                ]
+
+            continue
+
+        # Extract project descriptions.
+        if line.startswith(("•", "-", "*")):
+            if current_project is not None:
+                description = line.lstrip("•-* ").strip()
+
+                if description:
+                    current_project["description_points"].append(
+                        description
+                    )
+            continue
+
+        # A non-bullet, non-metadata line represents a project title.
+        save_project()
+
+        current_project = {
+            "title": line,
+            "technologies": [],
+            "description_points": [],
+        }
+
+    else:
+        if inside_projects:
+            save_project()
+
+    return projects
+
+
 def get_skill_evidence(span) -> str:
     """
     Return focused source-text context around a matched skill.
@@ -231,9 +337,23 @@ def extract_candidate_information(text: str) -> dict:
             "text": item,
         })
 
+    # Identify projects from the Projects section.
+    projects = extract_project_evidence(text)
+
+    for project in projects:
+        evidence_snippets.append({
+            "category": "project",
+            "item": project["title"],
+            "text": (
+                f"Technologies: {', '.join(project['technologies'])}. "
+                f"{project['description']}"
+            ),
+        })
+        
     return {
         "skills": list(skills.values()),
         "education": education,
         "experience": experience,
+        "projects": projects,
         "evidence_snippets": evidence_snippets,
     }

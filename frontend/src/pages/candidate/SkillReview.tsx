@@ -18,6 +18,12 @@ interface ResumeProfile {
   }[]
   education: string[]
   experience: string[]
+  projects: {
+    title: string
+    description: string
+    technologies: string[]
+    confirmed?: boolean
+  }[]
   processing_error: string | null
 }
 
@@ -36,17 +42,55 @@ function SkillReview() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [evidenceConfirmed, setEvidenceConfirmed] = useState(false)
-
-  const [projects, setProjects] = useState<Project[]>([
-    {
-      title: 'RecruitX',
-      description: 'AI-driven recruitment automation using NLP and RPA.',
-      technologies: 'React, TypeScript, Python, NLP',
-      confirmed: false,
-    },
-  ])
-
+  const [projects, setProjects] = useState<Project[]>([])
   const [isEditingProject, setIsEditingProject] = useState<number | null>(null)
+  const [savingProjects, setSavingProjects] = useState(false)
+
+  const saveProjectsToBackend = async (updatedProjects: Project[]) => {
+    try {
+      setSavingProjects(true)
+      setError('')
+
+      const response = await api.put('/resumes/my-profile/projects', {
+        projects: updatedProjects.map((project) => ({
+          title: project.title.trim(),
+          description: project.description.trim(),
+          technologies: project.technologies
+            .split(',')
+            .map((technology) => technology.trim())
+            .filter(Boolean),
+          confirmed: project.confirmed,
+        })),
+      })
+
+      setProjects(
+        response.data.projects.map((project: {
+          title: string
+          description: string
+          technologies: string[]
+          confirmed: boolean
+        }) => ({
+          title: project.title,
+          description: project.description,
+          technologies: project.technologies.join(', '),
+          confirmed: project.confirmed,
+        }))
+      )
+
+      return true
+    } catch (err: any) {
+      console.error('Failed to save projects:', err)
+
+      alert(
+        err.response?.data?.detail ||
+        'Unable to save project changes. Please try again.'
+      )
+
+      return false
+    } finally {
+      setSavingProjects(false)
+    }
+  }
 
   useEffect(() => {
     const fetchResumeProfile = async () => {
@@ -72,6 +116,14 @@ function SkillReview() {
 
         setEducation(profile.education || [])
         setExperience(profile.experience || [])
+        setProjects(
+          (profile.projects || []).map((project) => ({
+            title: project.title,
+            description: project.description,
+            technologies: project.technologies.join(', '),
+            confirmed: project.confirmed ?? false,
+          }))
+        )
 
         if (profile.processing_status === 'failed') {
           setError(
@@ -378,7 +430,8 @@ function SkillReview() {
               {isEditingProject === index ? (
                 <button
                   type="button"
-                  onClick={() => {
+                  disabled={savingProjects}
+                  onClick={async () => {
                     const currentProject = projects[index]
 
                     if (
@@ -390,7 +443,15 @@ function SkillReview() {
                       return
                     }
 
-                    setIsEditingProject(null)
+                    const updatedProjects = projects.map((project, i) =>
+                      i === index ? { ...project, confirmed: false } : project
+                    )
+
+                    const saved = await saveProjectsToBackend(updatedProjects)
+
+                    if (saved) {
+                      setIsEditingProject(null)
+                    }
                   }}
                   className="rounded-lg bg-blue-600 px-4 py-2 text-white"
                 >
@@ -408,14 +469,13 @@ function SkillReview() {
 
               <button
                 type="button"
-                disabled={isEditingProject === index}
-                onClick={() =>
-                  setProjects((previous) =>
-                    previous.map((item, i) =>
-                      i === index ? { ...item, confirmed: true } : item
-                    )
+                disabled={isEditingProject === index || savingProjects}
+                onClick={async () => {
+                  const updatedProjects = projects.map((item, i) =>
+                    i === index ? { ...item, confirmed: true } : item
                   )
-                }
+                  await saveProjectsToBackend(updatedProjects)
+                }}
                 className="rounded-lg bg-green-600 px-4 py-2 text-white disabled:opacity-50"
               >
                 Confirm Project
@@ -423,12 +483,11 @@ function SkillReview() {
 
               <button
                 type="button"
-                disabled={isEditingProject === index}
-                onClick={() =>
-                  setProjects((previous) =>
-                    previous.filter((_, i) => i !== index)
-                  )
-                }
+                disabled={isEditingProject === index || savingProjects}
+                onClick={async () => {
+                  const updatedProjects = projects.filter((_, i) => i !== index)
+                  await saveProjectsToBackend(updatedProjects)
+                }}
                 className="rounded-lg bg-red-600 px-4 py-2 text-white disabled:opacity-50"
               >
                 Delete Project

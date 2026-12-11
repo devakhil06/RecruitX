@@ -68,25 +68,28 @@ function CandidateDashboard() {
         </button>
       </div>
 
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap gap-4">
         <Link
           to="/candidate/resume-upload"
           className="inline-block rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
         >
           📄 Upload Resume
         </Link>
-      </div>
 
-      <div className="mb-6">
+        <Link
+          to="/candidate/skill-review"
+          className="inline-block rounded-lg bg-indigo-600 px-6 py-3 font-medium text-white hover:bg-indigo-700"
+        >
+          Review Resume Skills
+        </Link>
+
         <Link
           to="/candidate/job-matching"
           className="inline-block rounded-lg bg-purple-600 px-6 py-3 font-medium text-white hover:bg-purple-700"
         >
           Explore Job Matches
         </Link>
-      </div>
 
-      <div className="mb-6">
         <Link
           to="/candidate/interview-preparation"
           className="inline-block rounded-lg bg-green-600 px-6 py-3 font-medium text-white hover:bg-green-700"

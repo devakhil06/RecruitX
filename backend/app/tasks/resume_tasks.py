@@ -57,6 +57,7 @@ def process_resume(resume_id: int):
             profile.skills = []
             profile.education = []
             profile.experience = []
+            profile.projects = []
             profile.evidence_snippets = []
             profile.processing_status = "needs_ocr"
             profile.processed_at = datetime.now(timezone.utc)
@@ -78,6 +79,7 @@ def process_resume(resume_id: int):
         profile.skills = nlp_data["skills"]
         profile.education = nlp_data["education"]
         profile.experience = nlp_data["experience"]
+        profile.projects = nlp_data["projects"]
         profile.evidence_snippets = nlp_data["evidence_snippets"]
         profile.processing_status = "completed"
         profile.processing_error = None
@@ -90,7 +92,8 @@ def process_resume(resume_id: int):
             "resume_id": resume_id,
             "skills_count": len(nlp_data["skills"]),
             "education_evidence_count": len(nlp_data["education"]),
-            "experience_evidence_count": len(nlp_data["experience"])
+            "experience_evidence_count": len(nlp_data["experience"]),
+            "projects_count": len(nlp_data["projects"])
         }
 
     except Exception as error:
