@@ -19,7 +19,11 @@ from app.models.resume import Resume
 from app.models.resume_profile import ResumeProfile
 from app.models.user import User
 from app.routers.auth import require_role
-from app.schemas.resume import ProjectUpdate
+from app.schemas.resume import (
+    EducationConfirmationUpdate,
+    ProjectUpdate,
+    SkillUpdate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -235,7 +239,108 @@ def update_my_projects(
         "message": "Projects updated successfully",
         "projects": profile.projects
     }
-    
+
+@router.put("/my-profile/skills")
+def update_my_skills(
+    skill_data: SkillUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("candidate"))
+):
+    result = (
+        db.query(Resume, ResumeProfile)
+        .join(
+            ResumeProfile,
+            Resume.id == ResumeProfile.resume_id
+        )
+        .filter(Resume.user_id == current_user.id)
+        .order_by(Resume.uploaded_at.desc())
+        .first()
+    )
+
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail="No resume profile found"
+        )
+
+    resume, profile = result
+
+    if profile.processing_status != "completed":
+        raise HTTPException(
+            status_code=400,
+            detail="Resume processing is not completed"
+        )
+
+    profile.skills = [
+        skill.model_dump()
+        for skill in skill_data.skills
+    ]
+
+    try:
+        db.commit()
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to update candidate skills")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to save skill changes"
+        )
+
+    return {
+        "message": "Skills updated successfully",
+        "skills": profile.skills
+    }
+
+@router.put("/my-profile/education-confirmation")
+def update_education_confirmation(
+    confirmation_data: EducationConfirmationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("candidate"))
+):
+    result = (
+        db.query(Resume, ResumeProfile)
+        .join(
+            ResumeProfile,
+            Resume.id == ResumeProfile.resume_id
+        )
+        .filter(Resume.user_id == current_user.id)
+        .order_by(Resume.uploaded_at.desc())
+        .first()
+    )
+
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail="No resume profile found"
+        )
+
+    resume, profile = result
+
+    if profile.processing_status != "completed":
+        raise HTTPException(
+            status_code=400,
+            detail="Resume processing is not completed"
+        )
+
+    profile.education_confirmed = confirmation_data.confirmed
+
+    try:
+        db.commit()
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to update education confirmation")
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to save education confirmation"
+        )
+
+    return {
+        "message": "Education confirmation updated successfully",
+        "education_confirmed": profile.education_confirmed
+    }
+
 @router.get("/download")
 def download_my_resume(
     db: Session = Depends(get_db),
@@ -299,6 +404,7 @@ def get_my_resume_profile(
         "processing_status": profile.processing_status,
         "skills": profile.skills or [],
         "education": profile.education or [],
+        "education_confirmed": profile.education_confirmed,
         "experience": profile.experience or [],
         "projects": profile.projects or [],
         "evidence_snippets": profile.evidence_snippets or [],

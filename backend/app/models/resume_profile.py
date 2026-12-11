@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     JSON,
+    Boolean,
 )
 from sqlalchemy.sql import func
 
@@ -33,6 +34,11 @@ class ResumeProfile(Base):
     # Structured information extracted using NLP.
     skills = Column(JSON, nullable=True)
     education = Column(JSON, nullable=True)
+    education_confirmed = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
     experience = Column(JSON, nullable=True)
     projects = Column(JSON, nullable=True)
 

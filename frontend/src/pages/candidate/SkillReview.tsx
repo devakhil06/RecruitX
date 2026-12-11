@@ -15,8 +15,10 @@ interface ResumeProfile {
   skills: {
     name: string
     evidence: string
+    confirmed?: boolean
   }[]
   education: string[]
+  education_confirmed: boolean
   experience: string[]
   projects: {
     title: string
@@ -110,11 +112,12 @@ function SkillReview() {
           (profile.skills || []).map((skill) => ({
             name: skill.name,
             evidence: skill.evidence,
-            confirmed: false,
+            confirmed: skill.confirmed ?? false,
           }))
         )
 
         setEducation(profile.education || [])
+        setEvidenceConfirmed(profile.education_confirmed ?? false)
         setExperience(profile.experience || [])
         setProjects(
           (profile.projects || []).map((project) => ({
@@ -145,14 +148,55 @@ function SkillReview() {
     fetchResumeProfile()
   }, [])
 
-  const handleConfirmation = (index: number) => {
-    setSkills((previousSkills) =>
-      previousSkills.map((skill, i) =>
-        i === index
-          ? { ...skill, confirmed: !skill.confirmed }
-          : skill
-      )
+  const handleConfirmation = async (index: number) => {
+    const updatedSkills = skills.map((skill, i) =>
+      i === index
+        ? { ...skill, confirmed: !skill.confirmed }
+        : skill
     )
+
+    try {
+      const response = await api.put('/resumes/my-profile/skills', {
+        skills: updatedSkills,
+      })
+
+      setSkills(
+        response.data.skills.map((skill: Skill) => ({
+          name: skill.name,
+          evidence: skill.evidence,
+          confirmed: skill.confirmed,
+        }))
+      )
+    } catch (err: any) {
+      console.error('Failed to update skill confirmation:', err)
+
+      alert(
+        err.response?.data?.detail ||
+        'Unable to save skill confirmation. Please try again.'
+      )
+    }
+  }
+
+  const handleEducationConfirmation = async () => {
+    const updatedConfirmation = !evidenceConfirmed
+
+    try {
+      const response = await api.put(
+        '/resumes/my-profile/education-confirmation',
+        {
+          confirmed: updatedConfirmation,
+        }
+      )
+
+      setEvidenceConfirmed(response.data.education_confirmed)
+    } catch (err: any) {
+      console.error('Failed to update education confirmation:', err)
+
+      alert(
+        err.response?.data?.detail ||
+        'Unable to save education confirmation. Please try again.'
+      )
+    }
   }
 
   const confirmedCount = skills.filter(
@@ -321,7 +365,7 @@ function SkillReview() {
         <div className="mt-5">
           <button
             type="button"
-            onClick={() => setEvidenceConfirmed(!evidenceConfirmed)}
+            onClick={handleEducationConfirmation}
             className="rounded-lg bg-green-600 px-5 py-2 text-white hover:bg-green-700"
           >
             {evidenceConfirmed ? 'Undo Confirmation' : 'Confirm Education'}
