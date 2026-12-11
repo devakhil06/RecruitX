@@ -8,6 +8,7 @@ from app.models.user import User
 from app.database import Base, engine
 from app.routers.auth import router as auth_router
 from app.models.resume import Resume
+from app.models.resume_profile import ResumeProfile
 from app.routers.resumes import router as resumes_router
 from app.routers.interviews import router as interviews_router
 Base.metadata.create_all(bind=engine)

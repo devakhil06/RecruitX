@@ -95,6 +95,15 @@ function RecruiterDashboard() {
         </Link>
       </div>
 
+      <div className="mb-6">
+        <Link
+          to="/recruiter/evidence-scorecard"
+          className="inline-block rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
+        >
+          Recruiter Evidence Scorecard
+        </Link>
+      </div>
+
       {/* New Job */}
       <div className="mb-6 rounded-xl border border-gray-300 bg-white p-6">
         <h2 className="mb-4 text-xl font-semibold text-gray-800">

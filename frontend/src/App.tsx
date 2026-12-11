@@ -15,6 +15,7 @@ import InterviewDesigner from './pages/recruiter/InterviewDesigner'
 import JobMatching from './pages/candidate/JobMatching'
 import InterviewPreparation from './pages/candidate/InterviewPreparation'
 import InterviewRoom from './pages/candidate/InterviewRoom'
+import EvidenceScorecard from './pages/recruiter/EvidenceScorecard'
 
 
 function App() {
@@ -35,6 +36,8 @@ useEffect(() => {
     '/recruiter/job-configuration': 'Job Configuration',
     '/recruiter/assessment-rubric': 'Assessment Rubric',
     '/recruiter/interview-designer': 'Interview Designer',
+    '/recruiter/evidence-scorecard': 'Evidence Scorecard',
+
   }
 
   document.title = pathname === '/'
@@ -69,6 +72,7 @@ useEffect(() => {
         <Route path="job-configuration" element={<JobConfiguration />} />
         <Route path="assessment-rubric" element={<AssessmentRubric />} />
         <Route path="interview-designer" element={<InterviewDesigner />} />
+        <Route path="evidence-scorecard" element={<EvidenceScorecard />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/login" replace />} />
