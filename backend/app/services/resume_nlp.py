@@ -8,8 +8,8 @@ from spacy.matcher import PhraseMatcher
 # Load the English NLP model once when the service starts.
 nlp = spacy.load("en_core_web_sm")
 
+
 # Initial technical skill vocabulary.
-# We can expand this as the project develops.
 SKILL_TERMS = [
     "Python",
     "Java",
@@ -49,6 +49,7 @@ SKILL_TERMS = [
     "Linux",
 ]
 
+
 matcher = PhraseMatcher(nlp.vocab, attr="LOWER")
 
 patterns = [
@@ -59,21 +60,105 @@ patterns = [
 matcher.add("TECHNICAL_SKILLS", patterns)
 
 
+# Education indicators.
 EDUCATION_PATTERN = re.compile(
-    r"\b(b\.?tech|bachelor|master|m\.?tech|"
-    r"b\.?sc|m\.?sc|bca|mca|ph\.?d|"
-    r"degree|diploma|university|college|"
-    r"school|graduat(?:e|ion))\b",
+    r"\b(education|b\.?\s?tech|bachelor(?:'s)?|master(?:'s)?|"
+    r"m\.?\s?tech|b\.?\s?sc|m\.?\s?sc|bca|mca|ph\.?\s?d|"
+    r"degree|diploma|university|class\s*(?:xii|x|12|10)|"
+    r"intermediate|graduat(?:e|ion)|ssc|hsc)\b",
     re.IGNORECASE,
 )
 
-EXPERIENCE_PATTERN = re.compile(
-    r"\b(experience|experienced|intern|internship|"
-    r"worked|working|employment|professional|"
-    r"developer|engineer|analyst|consultant|"
-    r"years? of experience|months? of experience)\b",
-    re.IGNORECASE,
-)
+
+# Recognized work-experience section headings.
+EXPERIENCE_HEADINGS = {
+    "EXPERIENCE",
+    "WORK EXPERIENCE",
+    "PROFESSIONAL EXPERIENCE",
+    "EMPLOYMENT HISTORY",
+    "WORK HISTORY",
+    "INTERNSHIP",
+    "INTERNSHIPS",
+    "INTERNSHIP EXPERIENCE",
+}
+
+
+# Other section headings that stop experience collection.
+OTHER_SECTION_HEADINGS = {
+    "EDUCATION",
+    "ACADEMIC QUALIFICATIONS",
+    "SKILLS",
+    "TECHNICAL SKILLS",
+    "PROJECTS",
+    "PERSONAL PROJECTS",
+    "CERTIFICATIONS",
+    "CERTIFICATES",
+    "ACHIEVEMENTS",
+    "AWARDS",
+    "HONORS",
+    "HONOURS",
+    "LEADERSHIP",
+    "POSITIONS OF RESPONSIBILITY",
+    "SUMMARY",
+    "PROFILE",
+    "OBJECTIVE",
+    "CAREER OBJECTIVE",
+    "TOOLS",
+    "LANGUAGES",
+    "REFERENCES",
+}
+
+
+def normalize_heading(line: str) -> str:
+    """Normalize a resume heading for comparison."""
+
+    heading = re.sub(r"[^A-Z0-9 ]", "", line.upper())
+    return " ".join(heading.split())
+
+
+def extract_experience_evidence(text: str) -> list:
+    """
+    Collect text only from explicitly identified work-experience
+    sections. Project and achievement sections are excluded.
+    """
+
+    experience = []
+    inside_experience = False
+
+    for line in text.splitlines():
+        line = line.strip()
+
+        if not line:
+            continue
+
+        heading = normalize_heading(line)
+
+        if heading in EXPERIENCE_HEADINGS:
+            inside_experience = True
+            continue
+
+        if heading in OTHER_SECTION_HEADINGS:
+            inside_experience = False
+            continue
+
+        if inside_experience:
+            if line not in experience:
+                experience.append(line)
+
+    return experience
+
+
+def get_skill_evidence(span) -> str:
+    """
+    Return focused source-text context around a matched skill.
+    """
+
+    sentence = span.sent
+
+    start = max(sentence.start, span.start - 4)
+    end = min(sentence.end, span.end + 4)
+
+    return span.doc[start:end].text.strip()
 
 
 def extract_candidate_information(text: str) -> dict:
@@ -97,30 +182,29 @@ def extract_candidate_information(text: str) -> dict:
 
     skills = {}
     education = []
-    experience = []
     evidence_snippets = []
 
-    # Identify technical skills and preserve source sentences.
+    # Identify technical skills and preserve focused source context.
     for match_id, start, end in matcher(doc):
         span = doc[start:end]
         skill = span.text.strip()
-        sentence = span.sent.text.strip()
-
         key = skill.lower()
 
         if key not in skills:
+            evidence = get_skill_evidence(span)
+
             skills[key] = {
                 "name": skill,
-                "evidence": sentence,
+                "evidence": evidence,
             }
 
             evidence_snippets.append({
                 "category": "skill",
                 "item": skill,
-                "text": sentence,
+                "text": evidence,
             })
 
-    # Identify education and experience evidence.
+    # Identify education evidence.
     for sentence in doc.sents:
         sentence_text = sentence.text.strip()
 
@@ -137,15 +221,15 @@ def extract_candidate_information(text: str) -> dict:
                     "text": sentence_text,
                 })
 
-        if EXPERIENCE_PATTERN.search(sentence_text):
-            if sentence_text not in experience:
-                experience.append(sentence_text)
+    # Identify experience only from actual work-experience sections.
+    experience = extract_experience_evidence(text)
 
-                evidence_snippets.append({
-                    "category": "experience",
-                    "item": "experience_evidence",
-                    "text": sentence_text,
-                })
+    for item in experience:
+        evidence_snippets.append({
+            "category": "experience",
+            "item": "experience_evidence",
+            "text": item,
+        })
 
     return {
         "skills": list(skills.values()),

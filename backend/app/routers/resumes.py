@@ -1,4 +1,4 @@
-
+import logging
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,17 +10,21 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.celery_app import celery_app
 from app.database import get_db
 from app.models.resume import Resume
+from app.models.resume_profile import ResumeProfile
 from app.models.user import User
 from app.routers.auth import require_role
-from fastapi.responses import FileResponse
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/v1/resumes",
-    tags=["Resumes"]
+    tags=["Resumes"],
 )
 
 # Maximum permitted resume size: 5 MB
@@ -34,6 +38,7 @@ UPLOAD_DIR = (
 )
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
 
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
@@ -66,23 +71,22 @@ async def upload_resume(
             detail="File size must not exceed 5 MB"
         )
 
-    # Verify PDF file signature
+    # Verify PDF signature
     if not file_content.startswith(b"%PDF-"):
         raise HTTPException(
             status_code=400,
             detail="Invalid PDF file"
         )
 
-    # Generate a unique storage filename
     stored_filename = f"{uuid4().hex}.pdf"
     file_path = UPLOAD_DIR / stored_filename
 
-    # Store only the filename, not the user's supplied path
     safe_original_filename = (
         original_filename.replace("\\", "/").split("/")[-1][:255]
     )
 
     try:
+        # Save PDF
         file_path.write_bytes(file_content)
 
         new_resume = Resume(
@@ -94,23 +98,25 @@ async def upload_resume(
         )
 
         db.add(new_resume)
+        db.flush()
+
+        # Create pending profile
+        new_profile = ResumeProfile(
+            resume_id=new_resume.id,
+            processing_status="pending"
+        )
+
+        db.add(new_profile)
         db.commit()
         db.refresh(new_resume)
-
-        return {
-            "message": "Resume uploaded successfully",
-            "resume": {
-                "id": new_resume.id,
-                "filename": new_resume.original_filename,
-                "uploaded_at": new_resume.uploaded_at
-            }
-        }
 
     except Exception:
         db.rollback()
 
         if file_path.exists():
             file_path.unlink()
+
+        logger.exception("Resume upload failed")
 
         raise HTTPException(
             status_code=500,
@@ -119,6 +125,37 @@ async def upload_resume(
 
     finally:
         await file.close()
+
+    # Queue background processing AFTER database commit
+    task_queued = False
+    task_id = None
+
+    try:
+        task_result = celery_app.send_task(
+            "app.tasks.resume_tasks.process_resume",
+            args=[new_resume.id]
+        )
+
+        task_id = task_result.id
+        task_queued = True
+
+    except Exception:
+        logger.exception(
+            "Resume uploaded, but background processing could not be queued"
+        )
+
+    return {
+        "message": "Resume uploaded successfully",
+        "resume": {
+            "id": new_resume.id,
+            "filename": new_resume.original_filename,
+            "uploaded_at": new_resume.uploaded_at
+        },
+        "processing_status": "pending",
+        "task_queued": task_queued,
+        "task_id": task_id
+    }
+
 
 
 @router.get("/my-resume")
@@ -177,3 +214,40 @@ def download_my_resume(
         media_type="application/pdf",
         filename=resume.original_filename
     )
+    
+
+@router.get("/my-profile")
+def get_my_resume_profile(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("candidate"))
+):
+    result = (
+        db.query(Resume, ResumeProfile)
+        .join(
+            ResumeProfile,
+            Resume.id == ResumeProfile.resume_id
+        )
+        .filter(Resume.user_id == current_user.id)
+        .order_by(Resume.uploaded_at.desc())
+        .first()
+    )
+
+    if not result:
+        raise HTTPException(
+            status_code=404,
+            detail="No resume profile found"
+        )
+
+    resume, profile = result
+
+    return {
+        "resume_id": resume.id,
+        "filename": resume.original_filename,
+        "processing_status": profile.processing_status,
+        "skills": profile.skills or [],
+        "education": profile.education or [],
+        "experience": profile.experience or [],
+        "evidence_snippets": profile.evidence_snippets or [],
+        "processing_error": profile.processing_error,
+        "processed_at": profile.processed_at
+    }
