@@ -1,27 +1,58 @@
 
 import { useState } from 'react'
 
+interface Criterion {
+    name: string
+    weight: number
+}
+
 function InterviewDesigner() {
     const [difficulty, setDifficulty] = useState('Medium')
     const [tone, setTone] = useState('Professional')
     const [duration, setDuration] = useState('30')
+
     const [categories, setCategories] = useState([
         'Technical Knowledge',
         'Problem Solving',
         'Project Understanding',
         'Communication',
+        'Confidence',
     ])
-    const [saveStatus, setSaveStatus] = useState('')
-    const [criteria, setCriteria] = useState([
+
+    const [criteria, setCriteria] = useState<Criterion[]>([
         { name: 'Technical Knowledge', weight: 30 },
         { name: 'Problem Solving', weight: 25 },
         { name: 'Project Understanding', weight: 20 },
         { name: 'Communication', weight: 15 },
         { name: 'Confidence', weight: 10 },
     ])
+
+    const [saveStatus, setSaveStatus] = useState('')
     const [micStatus, setMicStatus] = useState('Not tested')
 
+    const availableCategories = [
+        'Technical Knowledge',
+        'Problem Solving',
+        'Project Understanding',
+        'Communication',
+        'Confidence',
+    ]
+
+    const selectedCriteria = criteria.filter((item) =>
+        categories.includes(item.name)
+    )
+
+    const totalWeight = selectedCriteria.reduce(
+        (total, item) => total + item.weight,
+        0
+    )
+
     const testMicrophone = async () => {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setMicStatus('Microphone testing is not supported by this browser or connection.')
+            return
+        }
+
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
                 audio: true,
@@ -30,23 +61,10 @@ function InterviewDesigner() {
             setMicStatus('Microphone is working.')
 
             stream.getTracks().forEach((track) => track.stop())
-        } catch (error) {
+        } catch {
             setMicStatus('Microphone access denied or unavailable.')
         }
     }
-
-    const totalWeight = criteria.reduce(
-        (total, item) => total + item.weight,
-        0
-    )
-
-    const availableCategories = [
-        'Technical Knowledge',
-        'Problem Solving',
-        'Project Understanding',
-        'Communication',
-        'Behavioral Questions',
-    ]
 
     const handleCategoryChange = (category: string) => {
         setSaveStatus('')
@@ -58,16 +76,34 @@ function InterviewDesigner() {
         )
     }
 
+    const handleWeightChange = (name: string, weight: number) => {
+        setSaveStatus('')
+
+        setCriteria((previous) =>
+            previous.map((item) =>
+                item.name === name
+                    ? { ...item, weight }
+                    : item
+            )
+        )
+    }
+
     const handleSave = () => {
         if (categories.length === 0) {
             setSaveStatus('Please select at least one question category.')
             return
         }
+
         if (totalWeight !== 100) {
-            setSaveStatus('Evaluation weightage must equal 100%.')
+            setSaveStatus(
+                `Selected evaluation criteria must total 100%. Current total: ${totalWeight}%.`
+            )
             return
         }
-        setSaveStatus('Interview configuration saved successfully!')
+
+        setSaveStatus(
+            'Interview configuration validated successfully.'
+        )
     }
 
     return (
@@ -82,10 +118,13 @@ function InterviewDesigner() {
                 </p>
 
                 <div className="space-y-6 rounded-xl border border-gray-200 bg-white p-8">
+
+                    {/* Interview Difficulty */}
                     <div>
                         <label className="mb-2 block font-semibold text-gray-700">
                             Interview Difficulty
                         </label>
+
                         <select
                             value={difficulty}
                             onChange={(event) => {
@@ -100,10 +139,12 @@ function InterviewDesigner() {
                         </select>
                     </div>
 
+                    {/* Interview Tone */}
                     <div>
                         <label className="mb-2 block font-semibold text-gray-700">
                             Interview Tone
                         </label>
+
                         <select
                             value={tone}
                             onChange={(event) => {
@@ -118,10 +159,12 @@ function InterviewDesigner() {
                         </select>
                     </div>
 
+                    {/* Interview Duration */}
                     <div>
                         <label className="mb-2 block font-semibold text-gray-700">
                             Interview Duration
                         </label>
+
                         <select
                             value={duration}
                             onChange={(event) => {
@@ -137,65 +180,15 @@ function InterviewDesigner() {
                         </select>
                     </div>
 
-                    <div>
-                        <h2 className="mb-3 font-semibold text-gray-700">
+                    {/* Question Categories */}
+                    <div className="rounded-lg border p-5">
+                        <h2 className="mb-4 text-xl font-semibold text-gray-800">
                             Question Categories
                         </h2>
-                        <div className="mt-6 rounded-lg border p-5">
-                            <h2 className="mb-4 text-xl font-semibold">
-                                Evaluation Weightage
-                            </h2>
 
-                            {criteria.map((item, index) => (
-                                <div key={item.name} className="mb-4">
-                                    <div className="mb-1 flex justify-between">
-                                        <label>{item.name}</label>
-                                        <span>{item.weight}%</span>
-                                    </div>
-
-                                    <input
-                                        type="range"
-                                        min="0"
-                                        max="100"
-                                        value={item.weight}
-                                        onChange={(e) => {
-                                            const updated = [...criteria]
-                                            updated[index].weight = Number(e.target.value)
-                                            setCriteria(updated)
-                                        }}
-                                        className="w-full"
-                                    />
-                                </div>
-                            ))}
-
-                            <p className="mt-3 font-semibold">
-                                Total Weightage: {totalWeight}%
-                            </p>
-
-                            <p className={totalWeight === 100 ? 'text-green-600' : 'text-red-600'}>
-                                {totalWeight === 100
-                                    ? 'Weightage is valid.'
-                                    : 'Total weightage must equal 100%.'}
-                            </p>
-                        </div>
-
-                        <div className="mt-6 rounded-lg border p-5">
-                            <h2 className="mb-3 text-xl font-semibold">
-                                Voice Configuration Check
-                            </h2>
-
-                            <button
-                                type="button"
-                                onClick={testMicrophone}
-                                className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-                            >
-                                Test Microphone
-                            </button>
-
-                            <p className="mt-3">
-                                Microphone Status: {micStatus}
-                            </p>
-                        </div>
+                        <p className="mb-4 text-sm text-gray-500">
+                            Select the categories that should be included in the interview evaluation.
+                        </p>
 
                         <div className="space-y-3">
                             {availableCategories.map((category) => (
@@ -206,25 +199,118 @@ function InterviewDesigner() {
                                     <input
                                         type="checkbox"
                                         checked={categories.includes(category)}
-                                        onChange={() => handleCategoryChange(category)}
+                                        onChange={() =>
+                                            handleCategoryChange(category)
+                                        }
                                         className="h-4 w-4"
                                     />
+
                                     {category}
                                 </label>
                             ))}
                         </div>
                     </div>
 
+                    {/* Evaluation Weightage */}
+                    <div className="rounded-lg border p-5">
+                        <h2 className="mb-2 text-xl font-semibold text-gray-800">
+                            Evaluation Weightage
+                        </h2>
+
+                        <p className="mb-5 text-sm text-gray-500">
+                            Adjust the importance of each category. Only selected categories contribute to the total.
+                        </p>
+
+                        {criteria.map((item) => (
+                            <div key={item.name} className="mb-5">
+                                <div className="mb-1 flex justify-between">
+                                    <label className="font-medium text-gray-700">
+                                        {item.name}
+                                        {!categories.includes(item.name) && (
+                                            <span className="ml-2 text-xs text-gray-400">
+                                                (Not selected)
+                                            </span>
+                                        )}
+                                    </label>
+
+                                    <span className="font-medium">
+                                        {item.weight}%
+                                    </span>
+                                </div>
+
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    value={item.weight}
+                                    onChange={(event) =>
+                                        handleWeightChange(
+                                            item.name,
+                                            Number(event.target.value)
+                                        )
+                                    }
+                                    className="w-full"
+                                />
+                            </div>
+                        ))}
+
+                        <div className="mt-4 border-t pt-4">
+                            <p className="font-semibold">
+                                Total Selected Weightage: {totalWeight}%
+                            </p>
+
+                            <p
+                                className={
+                                    totalWeight === 100
+                                        ? 'mt-2 text-green-600'
+                                        : 'mt-2 text-red-600'
+                                }
+                            >
+                                {totalWeight === 100
+                                    ? 'Weightage is valid.'
+                                    : 'Selected criteria must total exactly 100%.'}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Microphone Check */}
+                    <div className="rounded-lg border p-5">
+                        <h2 className="mb-3 text-xl font-semibold text-gray-800">
+                            Voice Configuration Check
+                        </h2>
+
+                        <button
+                            type="button"
+                            onClick={testMicrophone}
+                            className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
+                        >
+                            Test Microphone
+                        </button>
+
+                        <p className="mt-3 text-gray-700">
+                            Microphone Status: {micStatus}
+                        </p>
+                    </div>
+
+                    {/* Save Configuration */}
                     <button
                         type="button"
                         onClick={handleSave}
                         className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
                     >
-                        Save Interview Configuration
+                        Validate Interview Configuration
                     </button>
 
                     {saveStatus && (
-                        <p className="font-medium text-blue-700">{saveStatus}</p>
+                        <p
+                            className={`rounded-lg p-3 font-medium ${
+                                saveStatus.includes('successfully')
+                                    ? 'bg-green-50 text-green-700'
+                                    : 'bg-red-50 text-red-700'
+                            }`}
+                        >
+                            {saveStatus}
+                        </p>
                     )}
                 </div>
             </div>

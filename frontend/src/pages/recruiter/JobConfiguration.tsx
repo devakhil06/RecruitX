@@ -1,5 +1,6 @@
-
 import { useState } from 'react'
+import type { FormEvent } from 'react'
+import api from '../../services/api'
 
 function JobConfiguration() {
     const [jobTitle, setJobTitle] = useState('')
@@ -11,8 +12,11 @@ function JobConfiguration() {
     const [assessmentType, setAssessmentType] = useState('')
     const [difficulty, setDifficulty] = useState('')
     const [duration, setDuration] = useState('')
+    const [loading, setLoading] = useState(false)
+    const [message, setMessage] = useState('')
+    const [error, setError] = useState('')
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
 
         if (
@@ -21,16 +25,58 @@ function JobConfiguration() {
             !description.trim() ||
             !skills.trim() ||
             !experience ||
-            !qualification ||
+            !qualification.trim() ||
             !assessmentType ||
             !difficulty ||
             !duration
         ) {
-            alert('Please fill in all the fields.')
+            setError('Please fill in all the fields.')
+            setMessage('')
             return
         }
 
-        alert('Job configuration submitted successfully!')
+        setLoading(true)
+        setError('')
+        setMessage('')
+
+        try {
+            const jobData = {
+                title: jobTitle.trim(),
+                company_name: company.trim(),
+                description: description.trim(),
+                required_skills: skills
+                    .split(',')
+                    .map((skill) => skill.trim())
+                    .filter((skill) => skill.length > 0),
+                experience_required: experience,
+                qualification: qualification.trim(),
+                assessment_type: assessmentType,
+                difficulty,
+                duration,
+            }
+
+            await api.post('/jobs', jobData)
+
+            setMessage('Job configuration saved successfully!')
+
+            setJobTitle('')
+            setCompany('')
+            setDescription('')
+            setSkills('')
+            setExperience('')
+            setQualification('')
+            setAssessmentType('')
+            setDifficulty('')
+            setDuration('')
+        } catch (err: unknown) {
+            console.error('Job creation failed:', err)
+
+            setError(
+                'Unable to save job configuration. Please check your login and try again.'
+            )
+        } finally {
+            setLoading(false)
+        }
     }
 
     return (
@@ -47,7 +93,18 @@ function JobConfiguration() {
                 <form
                     onSubmit={handleSubmit}
                     className="space-y-6 rounded-xl border border-gray-200 bg-white p-8"
-                >
+                >   
+                    {message && (
+                        <p className="rounded-lg bg-green-100 p-3 text-green-700">
+                            {message}
+                        </p>
+                    )}
+
+                    {error && (
+                        <p className="rounded-lg bg-red-100 p-3 text-red-700">
+                            {error}
+                        </p>
+                    )}
                     <div>
                         <label className="mb-2 block font-medium text-gray-700">
                             Job Title
@@ -180,9 +237,10 @@ function JobConfiguration() {
                     </div>
                     <button
                         type="submit"
-                        className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
+                        disabled={loading}
+                        className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        Save Job Configuration
+                        {loading ? 'Saving...' : 'Save Job Configuration'}
                     </button>
                 </form>
             </div>

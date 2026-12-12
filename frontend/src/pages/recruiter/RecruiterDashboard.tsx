@@ -1,14 +1,26 @@
+
 import { Link } from 'react-router-dom'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
+import api from '../../services/api'
+
+interface Job {
+  id: number
+  title: string
+  company_name: string
+  description: string
+  required_skills: string[]
+  experience_required: string
+  qualification: string
+  assessment_type: string
+  difficulty: string
+  duration: string
+}
 
 function RecruiterDashboard() {
-  const [jobTitle, setJobTitle] = useState('')
-  const [company, setCompany] = useState('')
-  const [skills, setSkills] = useState('')
-  const [message, setMessage] = useState('')
-  const [jobs, setJobs] = useState<
-    { title: string; company: string; skills: string }[]
-  >([])
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [loadingJobs, setLoadingJobs] = useState(true)
+  const [jobsError, setJobsError] = useState('')
+
   const shortlistedCandidates = [
     {
       name: 'Siddartha',
@@ -42,32 +54,30 @@ function RecruiterDashboard() {
     },
   ]
 
+  useEffect(() => {
+    const fetchJobs = async () => {
+      try {
+        const response = await api.get<Job[]>('/jobs')
+        setJobs(response.data)
+      } catch (error) {
+        console.error('Failed to fetch jobs:', error)
+        setJobsError(
+          'Unable to load saved jobs. Please check your login and try again.'
+        )
+      } finally {
+        setLoadingJobs(false)
+      }
+    }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-
-    setJobs((previousJobs) => [
-      ...previousJobs,
-      {
-        title: jobTitle,
-        company: company,
-        skills: skills,
-      },
-    ])
-
-    setMessage('Job created successfully!')
-
-    setJobTitle('')
-    setCompany('')
-    setSkills('')
-  }
-
+    fetchJobs()
+  }, [])
 
   return (
     <div className="min-h-screen bg-gray-50 p-8">
       <h1 className="mb-6 text-3xl font-bold text-blue-700">
         Recruiter Portal
       </h1>
+
       <div className="mb-6">
         <Link
           to="/recruiter/job-configuration"
@@ -104,87 +114,28 @@ function RecruiterDashboard() {
         </Link>
       </div>
 
-      {/* New Job */}
-      <div className="mb-6 rounded-xl border border-gray-300 bg-white p-6">
-        <h2 className="mb-4 text-xl font-semibold text-gray-800">
-          New Job
-        </h2>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Job Title
-            </label>
-            <input
-              type="text"
-              value={jobTitle}
-              onChange={(event) => setJobTitle(event.target.value)}
-              placeholder="e.g. Software Developer"
-              required
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-600"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Company Name
-            </label>
-            <input
-              type="text"
-              value={company}
-              onChange={(event) => setCompany(event.target.value)}
-              placeholder="Enter company name"
-              required
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-600"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Required Skills
-            </label>
-            <input
-              type="text"
-              value={skills}
-              onChange={(event) => setSkills(event.target.value)}
-              placeholder="e.g. Python, React, SQL"
-              required
-              className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-600"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
-          >
-            Create Job
-          </button>
-        </form>
-
-        {message && (
-          <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
-            {message}
-          </p>
-        )}
-      </div>
-
-      {/* Past Jobs and Shortlisted Candidates */}
+      {/* Saved Jobs and Shortlisted Candidates */}
       <div className="mb-6 grid grid-cols-1 gap-6 md:grid-cols-2">
-
         <div className="rounded-xl border border-gray-300 bg-white p-6">
           <h2 className="mb-4 text-xl font-semibold text-gray-800">
             Past Jobs
           </h2>
 
-          {jobs.length === 0 ? (
+          {loadingJobs ? (
+            <p className="text-gray-500">Loading saved jobs...</p>
+          ) : jobsError ? (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              {jobsError}
+            </p>
+          ) : jobs.length === 0 ? (
             <p className="text-gray-500">
               No jobs created yet.
             </p>
           ) : (
             <div className="space-y-4">
-              {jobs.map((job, index) => (
+              {jobs.map((job) => (
                 <div
-                  key={index}
+                  key={job.id}
                   className="rounded-lg border border-gray-200 p-4"
                 >
                   <h3 className="font-semibold text-gray-800">
@@ -192,19 +143,33 @@ function RecruiterDashboard() {
                   </h3>
 
                   <p className="mt-1 text-gray-600">
-                    {job.company}
+                    {job.company_name}
                   </p>
 
                   <p className="mt-2 text-sm text-gray-500">
-                    Required Skills: {job.skills}
+                    Required Skills: {job.required_skills.join(', ')}
+                  </p>
+
+                  <p className="mt-2 text-sm text-gray-500">
+                    Experience: {job.experience_required}
+                  </p>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Assessment: {job.assessment_type}
+                  </p>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Difficulty: {job.difficulty}
+                  </p>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Duration: {job.duration}
                   </p>
                 </div>
               ))}
             </div>
           )}
         </div>
-
-
 
         <div className="rounded-xl border border-gray-300 bg-white p-6">
           <h2 className="mb-4 text-xl font-semibold text-gray-800">
@@ -236,11 +201,9 @@ function RecruiterDashboard() {
             ))}
           </div>
         </div>
-
       </div>
 
       {/* Top Performers */}
-
       <div className="rounded-xl border border-gray-300 bg-white p-6">
         <h2 className="mb-4 text-xl font-semibold text-gray-800">
           Top Performers
@@ -269,7 +232,6 @@ function RecruiterDashboard() {
           ))}
         </div>
       </div>
-
     </div>
   )
 }

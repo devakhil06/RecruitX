@@ -1,73 +1,75 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import api from '../../services/api'
 
-const matchedJobs = [
-    {
-        title: 'Frontend Developer',
-        company: 'ABC Technologies',
-        match: 85,
-        matchedSkills: ['React', 'JavaScript', 'HTML', 'CSS'],
-        missingSkills: ['TypeScript'],
-        status: 'Recommended',
-    },
-    {
-        title: 'Python Developer',
-        company: 'XYZ Solutions',
-        match: 72,
-        matchedSkills: ['Python', 'SQL', 'FastAPI'],
-        missingSkills: ['Django', 'Docker'],
-        status: 'Recommended',
-    },
-    {
-        title: 'AI/ML Engineer',
-        company: 'Innovate AI',
-        match: 65,
-        matchedSkills: ['Python', 'Machine Learning'],
-        missingSkills: ['Deep Learning', 'TensorFlow'],
-        status: 'Under Review',
-    },
-]
+interface JobRecommendation {
+    job_id: number
+    title: string
+    company_name: string
+    description: string
+    required_skills: string[]
+    experience_required: string
+    qualification: string
+    assessment_type: string
+    difficulty: string
+    duration: string
+    match_percentage: number
+    matched_skills: string[]
+    missing_skills: string[]
+    confirmed_candidate_skills: string[]
+    project_context_used: boolean
+    recommendation_status: string
+}
+
+interface RecommendationResponse {
+    resume_id: number
+    processing_status: string
+    total_jobs: number
+    recommendations: JobRecommendation[]
+}
 
 function JobMatching() {
-    const [applications, setApplications] = useState(
-        matchedJobs.map((job) => ({
-            ...job,
-            applicationStatus: 'Not Applied',
-        }))
-    )
+    const [recommendations, setRecommendations] = useState<JobRecommendation[]>([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
 
-    const updateApplicationStatus = (
-        index: number,
-        newStatus: string
-    ) => {
-        setApplications((previousApplications) =>
-            previousApplications.map((job, i) =>
-                i === index
-                    ? { ...job, applicationStatus: newStatus }
-                    : job
-            )
-        )
-    }
+    useEffect(() => {
+        const fetchRecommendations = async () => {
+            try {
+                setLoading(true)
+                setError('')
 
-    const totalApplications = applications.filter(
-        (job) => job.applicationStatus !== 'Not Applied'
-    ).length
+                const response = await api.get<RecommendationResponse>(
+                    '/job-matching/recommendations'
+                )
 
-    const appliedCount = applications.filter(
-        (job) => job.applicationStatus === 'Applied'
-    ).length
+                setRecommendations(response.data.recommendations)
+            } catch (err: unknown) {
+                if (
+                    typeof err === 'object' &&
+                    err !== null &&
+                    'response' in err
+                ) {
+                    const apiError = err as {
+                        response?: {
+                            data?: { detail?: string }
+                        }
+                    }
 
-    const interviewCount = applications.filter(
-        (job) => job.applicationStatus === 'Interview Scheduled'
-    ).length
+                    setError(
+                        apiError.response?.data?.detail ||
+                        'Unable to load job recommendations.'
+                    )
+                } else {
+                    setError('Unable to connect to the server. Please try again.')
+                }
+            } finally {
+                setLoading(false)
+            }
+        }
 
-    const selectedCount = applications.filter(
-        (job) => job.applicationStatus === 'Selected'
-    ).length
-
-    const rejectedCount = applications.filter(
-        (job) => job.applicationStatus === 'Rejected'
-    ).length
+        fetchRecommendations()
+    }, [])
 
     return (
         <div className="min-h-screen bg-gray-50 p-8">
@@ -80,133 +82,173 @@ function JobMatching() {
                     Explore job opportunities based on your verified skills and profile.
                 </p>
 
-                <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-5">
-                    {[
-                        { label: 'Total Applied', count: totalApplications },
-                        { label: 'Applied', count: appliedCount },
-                        { label: 'Interviews', count: interviewCount },
-                        { label: 'Selected', count: selectedCount },
-                        { label: 'Rejected', count: rejectedCount },
-                    ].map((item) => (
-                        <div
-                            key={item.label}
-                            className="rounded-xl border bg-white p-4 shadow-sm"
-                        >
-                            <p className="text-sm text-gray-500">{item.label}</p>
-                            <p className="mt-2 text-2xl font-bold text-blue-700">
-                                {item.count}
-                            </p>
-                        </div>
-                    ))}
-                </div>
+                {loading && (
+                    <div className="rounded-xl border bg-white p-8 text-center text-gray-600">
+                        Loading job recommendations...
+                    </div>
+                )}
 
-                <div className="space-y-6">
-                    {applications.map((job, index) => (
-                        <div
-                            key={job.title}
-                            className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
-                        >
-                            <div className="flex flex-wrap items-center justify-between gap-4">
-                                <div>
-                                    <h2 className="text-xl font-semibold text-gray-800">
-                                        {job.title}
-                                    </h2>
-                                    <p className="text-gray-500">{job.company}</p>
+                {!loading && error && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700">
+                        <p className="font-semibold">Unable to load recommendations</p>
+                        <p className="mt-1 text-sm">{error}</p>
+                    </div>
+                )}
+
+                {!loading && !error && recommendations.length === 0 && (
+                    <div className="rounded-xl border bg-white p-8 text-center">
+                        <h2 className="text-lg font-semibold text-gray-800">
+                            No job opportunities available
+                        </h2>
+                        <p className="mt-2 text-gray-500">
+                            Recruiter-created jobs will appear here when available.
+                        </p>
+                    </div>
+                )}
+
+                {!loading && !error && recommendations.length > 0 && (
+                    <div className="space-y-6">
+                        {recommendations.map((job) => (
+                            <div
+                                key={job.job_id}
+                                className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-4">
+                                    <div>
+                                        <h2 className="text-xl font-semibold text-gray-800">
+                                            {job.title}
+                                        </h2>
+                                        <p className="text-gray-500">
+                                            {job.company_name}
+                                        </p>
+                                    </div>
+
+                                    <div className="text-right">
+                                        <p className="text-2xl font-bold text-blue-700">
+                                            {job.match_percentage.toFixed(2)}%
+                                        </p>
+                                        <p className="text-sm text-gray-500">
+                                            Text Similarity
+                                        </p>
+                                    </div>
                                 </div>
 
-                                <div className="text-right">
-                                    <p className="text-2xl font-bold text-blue-700">
-                                        {job.match}%
+                                <p className="mt-4 text-gray-600">
+                                    {job.description}
+                                </p>
+
+                                <div className="mt-5">
+                                    <div className="mb-2 h-3 overflow-hidden rounded-full bg-gray-200">
+                                        <div
+                                            className="h-full rounded-full bg-blue-600"
+                                            style={{
+                                                width: `${Math.min(
+                                                    100,
+                                                    Math.max(0, job.match_percentage)
+                                                )}%`,
+                                            }}
+                                        />
+                                    </div>
+                                    <p className="text-xs text-gray-500">
+                                        TF-IDF and cosine similarity score. This is not a
+                                        probability of selection.
                                     </p>
-                                    <p className="text-sm text-gray-500">Skill Match</p>
                                 </div>
-                            </div>
 
-                            <div className="mt-5">
-                                <div className="mb-2 h-3 overflow-hidden rounded-full bg-gray-200">
-                                    <div
-                                        className="h-full rounded-full bg-blue-600"
-                                        style={{ width: `${job.match}%` }}
-                                    />
-                                </div>
-                            </div>
+                                <div className="mt-5 grid gap-5 md:grid-cols-2">
+                                    <div>
+                                        <h3 className="mb-2 font-semibold text-green-700">
+                                            Matching Confirmed Skills
+                                        </h3>
 
-                            <div className="mt-5 grid gap-5 md:grid-cols-2">
-                                <div>
-                                    <h3 className="mb-2 font-semibold text-green-700">
-                                        Matching Skills
-                                    </h3>
+                                        <div className="flex flex-wrap gap-2">
+                                            {job.matched_skills.length > 0 ? (
+                                                job.matched_skills.map((skill) => (
+                                                    <span
+                                                        key={skill}
+                                                        className="rounded-full bg-green-100 px-3 py-1 text-sm text-green-800"
+                                                    >
+                                                        {skill}
+                                                    </span>
+                                                ))
+                                            ) : (
+                                                <span className="text-sm text-gray-500">
+                                                    No direct skill matches yet.
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
 
-                                    <div className="flex flex-wrap gap-2">
-                                        {job.matchedSkills.map((skill) => (
-                                            <span
-                                                key={skill}
-                                                className="rounded-full bg-green-100 px-3 py-1 text-sm text-green-800"
-                                            >
-                                                {skill}
-                                            </span>
-                                        ))}
+                                    <div>
+                                        <h3 className="mb-2 font-semibold text-red-700">
+                                            Skills to Improve
+                                        </h3>
+
+                                        <div className="flex flex-wrap gap-2">
+                                            {job.missing_skills.length > 0 ? (
+                                                job.missing_skills.map((skill) => (
+                                                    <span
+                                                        key={skill}
+                                                        className="rounded-full bg-red-100 px-3 py-1 text-sm text-red-800"
+                                                    >
+                                                        {skill}
+                                                    </span>
+                                                ))
+                                            ) : (
+                                                <span className="text-sm text-gray-500">
+                                                    All required skills are confirmed.
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div>
-                                    <h3 className="mb-2 font-semibold text-red-700">
-                                        Skills to Improve
-                                    </h3>
+                                <div className="mt-5 grid gap-4 border-t border-gray-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div>
+                                        <p className="text-sm text-gray-500">Experience</p>
+                                        <p className="font-medium text-gray-800">
+                                            {job.experience_required}
+                                        </p>
+                                    </div>
 
-                                    <div className="flex flex-wrap gap-2">
-                                        {job.missingSkills.map((skill) => (
-                                            <span
-                                                key={skill}
-                                                className="rounded-full bg-red-100 px-3 py-1 text-sm text-red-800"
-                                            >
-                                                {skill}
-                                            </span>
-                                        ))}
+                                    <div>
+                                        <p className="text-sm text-gray-500">Assessment</p>
+                                        <p className="font-medium text-gray-800">
+                                            {job.assessment_type}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p className="text-sm text-gray-500">Difficulty</p>
+                                        <p className="font-medium text-gray-800">
+                                            {job.difficulty}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <p className="text-sm text-gray-500">Duration</p>
+                                        <p className="font-medium text-gray-800">
+                                            {job.duration}
+                                        </p>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <label
-                                        htmlFor={`application-status-${index}`}
-                                        className="text-sm font-medium text-gray-600"
-                                    >
-                                        Application Status:
-                                    </label>
+                                <div className="mt-5 border-t border-gray-100 pt-4">
+                                    <p className="text-sm font-medium text-gray-700">
+                                        Required Qualification
+                                    </p>
+                                    <p className="mt-1 text-sm text-gray-600">
+                                        {job.qualification}
+                                    </p>
 
-                                    <select
-                                        id={`application-status-${index}`}
-                                        value={job.applicationStatus}
-                                        onChange={(e) =>
-                                            updateApplicationStatus(index, e.target.value)
-                                        }
-                                        className="rounded-lg border border-gray-300 p-2 text-sm"
-                                    >
-                                        <option value="Not Applied">Not Applied</option>
-                                        <option value="Applied">Applied</option>
-                                        <option value="Interview Scheduled">
-                                            Interview Scheduled
-                                        </option>
-                                        <option value="Selected">Selected</option>
-                                        <option value="Rejected">Rejected</option>
-                                    </select>
+                                    <p className="mt-3 text-sm text-amber-700">
+                                        {job.recommendation_status}
+                                    </p>
                                 </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        alert(`You selected ${job.title} at ${job.company}`)
-                                    }
-                                    className="rounded-lg bg-blue-600 px-5 py-2 font-medium text-white hover:bg-blue-700"
-                                >
-                                    View Opportunity
-                                </button>
                             </div>
-                        </div>
-                    ))}
-                </div>
+                        ))}
+                    </div>
+                )}
             </div>
         </div>
     )
