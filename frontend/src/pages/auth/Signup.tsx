@@ -1,6 +1,6 @@
-
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, BriefcaseBusiness, UserRound } from 'lucide-react'
 
 import AuthLayout from '../../components/auth/AuthLayout'
 import AuthInput from '../../components/auth/AuthInput'
@@ -49,7 +49,6 @@ function Signup() {
       setTimeout(() => {
         navigate('/login')
       }, 1500)
-
     } catch (error) {
       const apiError = error as {
         response?: {
@@ -77,14 +76,44 @@ function Signup() {
           Already have an account?{' '}
           <Link
             to="/login"
-            className="font-semibold text-blue-600 hover:text-blue-700"
+            className="font-semibold text-blue-600 transition hover:text-blue-700"
           >
             Sign in
           </Link>
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
+
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setRole('candidate')}
+            className={`flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-semibold transition ${
+              role === 'candidate'
+                ? 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-100'
+                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+            }`}
+          >
+            <UserRound size={23} />
+            Candidate
+            <span className="text-xs font-normal">Find opportunities</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRole('recruiter')}
+            className={`flex flex-col items-center gap-2 rounded-xl border p-4 text-sm font-semibold transition ${
+              role === 'recruiter'
+                ? 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-100'
+                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+            }`}
+          >
+            <BriefcaseBusiness size={23} />
+            Recruiter
+            <span className="text-xs font-normal">Discover talent</span>
+          </button>
+        </div>
 
         <AuthInput
           label="Full name"
@@ -100,23 +129,6 @@ function Signup() {
           value={email}
           onChange={setEmail}
         />
-
-        <div className="space-y-2">
-          <label className="block text-sm font-medium text-slate-700">
-            Account type
-          </label>
-
-          <select
-            value={role}
-            onChange={(event) =>
-              setRole(event.target.value as 'candidate' | 'recruiter')
-            }
-            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-          >
-            <option value="candidate">Candidate</option>
-            <option value="recruiter">Recruiter</option>
-          </select>
-        </div>
 
         <AuthInput
           label="Password"
@@ -134,14 +146,18 @@ function Signup() {
           onChange={setConfirmPassword}
         />
 
+        <p className="text-xs text-slate-500">
+          Password must contain at least 8 characters.
+        </p>
+
         {error && (
-          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+          <p role="alert" className="rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-700">
             {error}
           </p>
         )}
 
         {message && (
-          <p className="rounded-lg bg-green-50 p-3 text-sm text-green-700">
+          <p role="status" className="rounded-lg border border-green-100 bg-green-50 p-3 text-sm text-green-700">
             {message}
           </p>
         )}
@@ -149,11 +165,16 @@ function Signup() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? 'Creating account...' : 'Create account'}
+          {!loading && <ArrowRight size={18} />}
         </button>
 
+        <p className="text-center text-xs text-slate-500">
+          By creating an account, you can access the RecruitX platform
+          according to your selected account type.
+        </p>
       </form>
     </AuthLayout>
   )

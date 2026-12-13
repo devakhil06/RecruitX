@@ -1,5 +1,6 @@
 
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 
 interface AuthLayoutProps {
@@ -20,12 +21,12 @@ function AuthLayout({
 
       {/* Left branding section */}
       <div className="hidden lg:flex flex-col justify-between bg-slate-950 px-16 py-14 text-white">
-        <div className="flex items-center gap-3">
+        <Link to="/" className="flex w-fit items-center gap-3 transition hover:opacity-80">
           <div className="rounded-xl bg-blue-600 p-2">
             <Sparkles size={24} />
           </div>
           <span className="text-2xl font-bold">RecruitX</span>
-        </div>
+        </Link>
 
         <div className="max-w-lg">
           <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-blue-400">
@@ -53,9 +54,12 @@ function AuthLayout({
         <div className="w-full max-w-lg">
 
           <div className="mb-8 lg:hidden">
-            <span className="text-2xl font-bold text-blue-700">
+            <Link
+              to="/"
+              className="inline-block text-2xl font-bold text-blue-700 transition hover:text-blue-800"
+            >
               RecruitX
-            </span>
+            </Link>
           </div>
 
           <h2 className="text-3xl font-bold text-slate-900">

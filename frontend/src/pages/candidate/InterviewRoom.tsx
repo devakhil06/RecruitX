@@ -1,13 +1,28 @@
 
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import api from '../../services/api'
 import {
     LiveKitRoom,
     RoomAudioRenderer,
 } from '@livekit/components-react'
 import '@livekit/components-styles'
 
+import {
+    Mic,
+    Clock3,
+    Wifi,
+    Bot,
+    Headphones,
+    ShieldCheck,
+    ArrowRight,
+    LoaderCircle,
+    AlertCircle,
+    PhoneOff,
+    CheckCircle2,
+    Sparkles,
+} from 'lucide-react'
+
+import api from '../../services/api'
 import interviewService from '../../services/interviewService'
 
 function InterviewRoom() {
@@ -78,30 +93,41 @@ function InterviewRoom() {
         setCallStatus('Active')
     }
 
+    // Connected interview workspace
     if (token && serverUrl) {
         return (
-            <div className="min-h-screen bg-gray-950 p-4 text-white">
-                <div className="mx-auto max-w-6xl">
+            <div className="min-h-screen bg-slate-950 p-4 text-white sm:p-6">
+                <div className="mx-auto max-w-6xl space-y-6">
 
-                    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <h1 className="text-2xl font-bold">
-                                RecruitX AI Interview
-                            </h1>
-                            <p className="mt-1 text-sm text-gray-400">
-                                Candidate interview session
-                            </p>
+                    {/* Header */}
+                    <header className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600">
+                                <Sparkles size={23} />
+                            </div>
+
+                            <div>
+                                <h1 className="text-xl font-bold">
+                                    RecruitX Interview
+                                </h1>
+                                <p className="mt-1 text-xs text-slate-400">
+                                    Your interview session
+                                </p>
+                            </div>
                         </div>
 
-                        <div className="rounded-lg bg-gray-800 px-4 py-2">
-                            <p className="text-xs text-gray-400">
-                                Session Duration
-                            </p>
-                            <p className="text-xl font-semibold tabular-nums">
-                                {formatTime(elapsedSeconds)}
-                            </p>
+                        <div className="flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3">
+                            <Clock3 className="text-blue-400" size={20} />
+                            <div>
+                                <p className="text-xs text-slate-400">
+                                    Session Duration
+                                </p>
+                                <p className="font-semibold tabular-nums">
+                                    {formatTime(elapsedSeconds)}
+                                </p>
+                            </div>
                         </div>
-                    </div>
+                    </header>
 
                     <LiveKitRoom
                         serverUrl={serverUrl}
@@ -111,69 +137,109 @@ function InterviewRoom() {
                         video={false}
                         onDisconnected={leaveInterview}
                         onConnected={() => setCallStatus('Connected')}
-                        className="min-h-[70vh] overflow-hidden rounded-xl bg-gray-900"
+                        className="min-h-[70vh] overflow-hidden rounded-2xl border border-slate-700 bg-slate-900"
                     >
-                        <div className="flex min-h-[70vh] flex-col items-center justify-center gap-6 p-6">
+                        <RoomAudioRenderer />
 
-                            <RoomAudioRenderer />
+                        <div className="flex min-h-[70vh] flex-col items-center justify-center p-5 sm:p-8">
 
-                            <div className="w-full max-w-xl rounded-xl border border-gray-700 bg-gray-800 p-6">
-                                <h2 className="mb-4 text-lg font-semibold">
-                                    Interview Session
-                                </h2>
+                            {/* Main interview icon */}
+                            <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-blue-500/15 ring-1 ring-blue-400/30">
+                                <Bot size={48} className="text-blue-400" />
+                            </div>
 
-                                <div className="flex items-center justify-between border-b border-gray-700 py-3">
-                                    <span className="text-gray-300">
-                                        LiveKit Connection
-                                    </span>
-                                    <span className="font-semibold text-green-400">
-                                        Connected
-                                    </span>
+                            <h2 className="mt-6 text-2xl font-bold">
+                                Interview Session
+                            </h2>
+
+                            <p className="mt-2 max-w-md text-center text-sm leading-6 text-slate-400">
+                                Your interview room is connected. Keep your microphone
+                                enabled and speak clearly during your session.
+                            </p>
+
+                            {/* Status cards */}
+                            <div className="mt-8 grid w-full max-w-2xl gap-4 sm:grid-cols-2">
+                                <div className="rounded-xl border border-slate-700 bg-slate-800 p-5">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10">
+                                            <Wifi className="text-green-400" size={21} />
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-slate-400">
+                                                LiveKit Connection
+                                            </p>
+                                            <p className="mt-1 font-semibold text-green-400">
+                                                Connected
+                                            </p>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <div className="flex items-center justify-between border-b border-gray-700 py-3">
-                                    <span className="text-gray-300">
-                                        Session Status
-                                    </span>
-                                    <span className="font-semibold">
-                                        {callStatus}
-                                    </span>
-                                </div>
-
-                                <div className="flex items-center justify-between py-3">
-                                    <span className="text-gray-300">
-                                        AI Interviewer
-                                    </span>
-                                    <span className="text-sm text-yellow-400">
-                                        Awaiting agent integration
-                                    </span>
+                                <div className="rounded-xl border border-slate-700 bg-slate-800 p-5">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10">
+                                            <Clock3 className="text-blue-400" size={21} />
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-slate-400">
+                                                Session Status
+                                            </p>
+                                            <p className="mt-1 font-semibold text-white">
+                                                {callStatus}
+                                            </p>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
-                            {callStatus === 'Connected' && (
+                            {/* AI integration status */}
+                            <div className="mt-5 w-full max-w-2xl rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
+                                <div className="flex items-start gap-3">
+                                    <Bot className="mt-0.5 text-amber-400" size={22} />
+                                    <div>
+                                        <p className="font-semibold text-amber-300">
+                                            AI Interviewer
+                                        </p>
+                                        <p className="mt-1 text-sm text-slate-400">
+                                            Awaiting agent integration from Track 1.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Controls */}
+                            <div className="mt-8 flex w-full max-w-2xl flex-col items-center gap-4">
+                                {callStatus === 'Connected' && (
+                                    <button
+                                        type="button"
+                                        onClick={startActiveInterview}
+                                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-7 py-3.5 font-semibold text-white transition hover:bg-green-700 sm:w-auto"
+                                    >
+                                        <CheckCircle2 size={19} />
+                                        Start Interview
+                                    </button>
+                                )}
+
+                                {callStatus === 'Active' && (
+                                    <div className="w-full rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-center">
+                                        <p className="font-semibold text-green-400">
+                                            Interview session is active
+                                        </p>
+                                        <p className="mt-1 text-sm text-slate-400">
+                                            Waiting for AI interviewer integration.
+                                        </p>
+                                    </div>
+                                )}
+
                                 <button
                                     type="button"
-                                    onClick={startActiveInterview}
-                                    className="rounded-lg bg-green-600 px-8 py-3 font-semibold hover:bg-green-700"
+                                    onClick={leaveInterview}
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-7 py-3 font-semibold text-white transition hover:bg-red-700 sm:w-auto"
                                 >
-                                    Start Interview
+                                    <PhoneOff size={18} />
+                                    Leave Interview
                                 </button>
-                            )}
-
-                            {callStatus === 'Active' && (
-                                <p className="text-center text-green-400">
-                                    Your interview session is active.
-                                    Waiting for AI interviewer integration.
-                                </p>
-                            )}
-
-                            <button
-                                type="button"
-                                onClick={leaveInterview}
-                                className="rounded-lg bg-red-600 px-6 py-2 font-semibold hover:bg-red-700"
-                            >
-                                Leave Interview
-                            </button>
+                            </div>
                         </div>
                     </LiveKitRoom>
                 </div>
@@ -181,32 +247,104 @@ function InterviewRoom() {
         )
     }
 
+    // Before joining
     return (
-        <div className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
-            <div className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-                <h1 className="mb-3 text-2xl font-bold text-blue-700">
-                    AI Interview Room
-                </h1>
+        <div className="mx-auto flex min-h-[75vh] max-w-3xl items-center justify-center">
+            <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
 
-                <p className="mb-6 text-gray-600">
-                    Start your interview when you are ready.
-                    Allow microphone access when your browser asks.
-                </p>
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50">
+                    <Headphones className="text-blue-600" size={32} />
+                </div>
 
-                {error && (
-                    <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                        {error}
+                <div className="mt-6 text-center">
+                    <div className="flex items-center justify-center gap-2 text-sm font-medium text-blue-600">
+                        <Sparkles size={16} />
+                        You're almost ready
+                    </div>
+
+                    <h1 className="mt-3 text-2xl font-bold text-slate-900 sm:text-3xl">
+                        Welcome to Your Interview
+                    </h1>
+
+                    <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-500">
+                        Join your interview room when you're ready. Make sure your
+                        microphone is working and you have a stable internet connection.
                     </p>
+                </div>
+
+                {/* Preparation reminders */}
+                <div className="mt-8 space-y-4">
+                    <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-4">
+                        <Mic className="mt-0.5 text-blue-600" size={21} />
+                        <div>
+                            <p className="text-sm font-semibold text-slate-800">
+                                Microphone access
+                            </p>
+                            <p className="mt-1 text-xs leading-5 text-slate-500">
+                                Your browser may ask for microphone permission when
+                                connecting to the interview.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-4">
+                        <Wifi className="mt-0.5 text-green-600" size={21} />
+                        <div>
+                            <p className="text-sm font-semibold text-slate-800">
+                                Stable connection
+                            </p>
+                            <p className="mt-1 text-xs leading-5 text-slate-500">
+                                Keep your internet connection stable throughout the session.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-4">
+                        <ShieldCheck className="mt-0.5 text-purple-600" size={21} />
+                        <div>
+                            <p className="text-sm font-semibold text-slate-800">
+                                Quiet environment
+                            </p>
+                            <p className="mt-1 text-xs leading-5 text-slate-500">
+                                Find a comfortable place with minimal background noise.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Connection error */}
+                {error && (
+                    <div className="mt-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                        <AlertCircle className="mt-0.5 shrink-0 text-red-600" size={20} />
+                        <p className="text-sm leading-6 text-red-700">
+                            {error}
+                        </p>
+                    </div>
                 )}
 
+                {/* Join */}
                 <button
                     type="button"
                     onClick={startInterview}
                     disabled={loading}
-                    className="w-full rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                    {loading ? 'Connecting...' : 'Join Interview'}
+                    {loading ? (
+                        <>
+                            <LoaderCircle size={19} className="animate-spin" />
+                            Connecting to Interview...
+                        </>
+                    ) : (
+                        <>
+                            Join Interview
+                            <ArrowRight size={19} />
+                        </>
+                    )}
                 </button>
+
+                <p className="mt-4 text-center text-xs leading-5 text-slate-400">
+                    Your interview room will connect through LiveKit audio.
+                </p>
             </div>
         </div>
     )
