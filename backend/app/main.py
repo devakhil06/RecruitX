@@ -11,6 +11,7 @@ from app.models.resume_profile import ResumeProfile
 from app.models.job import Job
 from app.models.job_selection import JobSelection
 from app.models.assessment_rubric import AssessmentRubric
+from app.models.interview_config import InterviewConfig
 
 from app.routers.auth import router as auth_router
 from app.routers.resumes import router as resumes_router
@@ -19,6 +20,7 @@ from app.routers.jobs import router as jobs_router
 from app.routers.job_matching import router as job_matching_router
 from app.routers.job_selections import router as job_selections_router
 from app.routers.assessment_rubrics import router as assessment_rubrics_router
+from app.routers.interview_configs import router as interview_configs_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -45,6 +47,7 @@ app.include_router(jobs_router)
 app.include_router(job_matching_router)
 app.include_router(job_selections_router)
 app.include_router(assessment_rubrics_router)
+app.include_router(interview_configs_router)
 
 @app.get("/")
 def home():

@@ -1,12 +1,26 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import api from '../../services/api'
 
 interface Criterion {
     name: string
     weight: number
 }
 
+interface InterviewConfigResponse {
+    id: number
+    job_id: number
+    difficulty: string
+    tone: string
+    duration: number
+    categories: string[]
+    criteria: Criterion[]
+}
+
 function InterviewDesigner() {
+    const { jobId } = useParams<{ jobId: string }>()
+
     const [difficulty, setDifficulty] = useState('Medium')
     const [tone, setTone] = useState('Professional')
     const [duration, setDuration] = useState('30')
@@ -27,7 +41,10 @@ function InterviewDesigner() {
         { name: 'Confidence', weight: 10 },
     ])
 
+    const [loading, setLoading] = useState(true)
+    const [saving, setSaving] = useState(false)
     const [saveStatus, setSaveStatus] = useState('')
+    const [error, setError] = useState('')
     const [micStatus, setMicStatus] = useState('Not tested')
 
     const availableCategories = [
@@ -46,6 +63,43 @@ function InterviewDesigner() {
         (total, item) => total + item.weight,
         0
     )
+
+    useEffect(() => {
+        const fetchConfig = async () => {
+            if (!jobId || !/^\d+$/.test(jobId) || Number(jobId) <= 0) {
+                setError('Invalid job ID. Please select a valid job.')
+                setLoading(false)
+                return
+            }
+
+            try {
+                const response = await api.get<InterviewConfigResponse>(
+                    `/interview-configs/${jobId}`
+                )
+
+                const config = response.data
+
+                setDifficulty(config.difficulty)
+                setTone(config.tone)
+                setDuration(String(config.duration))
+                setCategories(config.categories)
+                setCriteria(config.criteria)
+            } catch (err: any) {
+                if (err.response?.status === 404) {
+                    setSaveStatus('No saved interview configuration. Default settings loaded.')
+                } else {
+                    setError(
+                        err.response?.data?.detail ||
+                        'Unable to load interview configuration.'
+                    )
+                }
+            } finally {
+                setLoading(false)
+            }
+        }
+
+        fetchConfig()
+    }, [jobId])
 
     const testMicrophone = async () => {
         if (!navigator.mediaDevices?.getUserMedia) {
@@ -88,7 +142,12 @@ function InterviewDesigner() {
         )
     }
 
-    const handleSave = () => {
+    const handleSave = async () => {
+        if (!jobId || !/^\d+$/.test(jobId) || Number(jobId) <= 0) {
+            setSaveStatus('Please select a valid job.')
+            return
+        }
+
         if (categories.length === 0) {
             setSaveStatus('Please select at least one question category.')
             return
@@ -101,8 +160,37 @@ function InterviewDesigner() {
             return
         }
 
-        setSaveStatus(
-            'Interview configuration validated successfully.'
+        setSaving(true)
+        setSaveStatus('')
+        setError('')
+
+        try {
+            await api.put(`/interview-configs/${jobId}`, {
+                difficulty,
+                tone,
+                duration: Number(duration),
+                categories,
+                criteria: selectedCriteria,
+            })
+
+            setSaveStatus('Interview configuration saved successfully!')
+        } catch (err: any) {
+            console.error('Failed to save interview configuration:', err)
+
+            setSaveStatus(
+                err.response?.data?.detail ||
+                'Failed to save interview configuration.'
+            )
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    if (loading) {
+        return (
+            <p className="p-8 text-gray-600">
+                Loading interview configuration...
+            </p>
         )
     }
 
@@ -113,13 +201,22 @@ function InterviewDesigner() {
                     AI Interviewer Designer
                 </h1>
 
-                <p className="mb-8 text-gray-600">
+                <p className="mb-4 text-gray-600">
                     Configure how the AI interviewer conducts and evaluates candidate interviews.
                 </p>
 
+                <p className="mb-8 font-medium text-gray-700">
+                    Job ID: {jobId}
+                </p>
+
+                {error && (
+                    <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">
+                        {error}
+                    </p>
+                )}
+
                 <div className="space-y-6 rounded-xl border border-gray-200 bg-white p-8">
 
-                    {/* Interview Difficulty */}
                     <div>
                         <label className="mb-2 block font-semibold text-gray-700">
                             Interview Difficulty
@@ -139,7 +236,6 @@ function InterviewDesigner() {
                         </select>
                     </div>
 
-                    {/* Interview Tone */}
                     <div>
                         <label className="mb-2 block font-semibold text-gray-700">
                             Interview Tone
@@ -159,7 +255,6 @@ function InterviewDesigner() {
                         </select>
                     </div>
 
-                    {/* Interview Duration */}
                     <div>
                         <label className="mb-2 block font-semibold text-gray-700">
                             Interview Duration
@@ -180,7 +275,6 @@ function InterviewDesigner() {
                         </select>
                     </div>
 
-                    {/* Question Categories */}
                     <div className="rounded-lg border p-5">
                         <h2 className="mb-4 text-xl font-semibold text-gray-800">
                             Question Categories
@@ -211,7 +305,6 @@ function InterviewDesigner() {
                         </div>
                     </div>
 
-                    {/* Evaluation Weightage */}
                     <div className="rounded-lg border p-5">
                         <h2 className="mb-2 text-xl font-semibold text-gray-800">
                             Evaluation Weightage
@@ -226,6 +319,7 @@ function InterviewDesigner() {
                                 <div className="mb-1 flex justify-between">
                                     <label className="font-medium text-gray-700">
                                         {item.name}
+
                                         {!categories.includes(item.name) && (
                                             <span className="ml-2 text-xs text-gray-400">
                                                 (Not selected)
@@ -273,7 +367,6 @@ function InterviewDesigner() {
                         </div>
                     </div>
 
-                    {/* Microphone Check */}
                     <div className="rounded-lg border p-5">
                         <h2 className="mb-3 text-xl font-semibold text-gray-800">
                             Voice Configuration Check
@@ -292,13 +385,13 @@ function InterviewDesigner() {
                         </p>
                     </div>
 
-                    {/* Save Configuration */}
                     <button
                         type="button"
                         onClick={handleSave}
-                        className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
+                        disabled={saving || !!error}
+                        className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                        Validate Interview Configuration
+                        {saving ? 'Saving...' : 'Save Interview Configuration'}
                     </button>
 
                     {saveStatus && (
@@ -306,7 +399,9 @@ function InterviewDesigner() {
                             className={`rounded-lg p-3 font-medium ${
                                 saveStatus.includes('successfully')
                                     ? 'bg-green-50 text-green-700'
-                                    : 'bg-red-50 text-red-700'
+                                    : saveStatus.includes('No saved')
+                                        ? 'bg-blue-50 text-blue-700'
+                                        : 'bg-red-50 text-red-700'
                             }`}
                         >
                             {saveStatus}

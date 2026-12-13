@@ -73,6 +73,7 @@ useEffect(() => {
         <Route path="assessment-rubric" element={<AssessmentRubric />} />
         <Route path="assessment-rubric/:jobId" element={<AssessmentRubric />} />
         <Route path="interview-designer" element={<InterviewDesigner />} />
+        <Route path="interview-designer/:jobId" element={<InterviewDesigner />} />
         <Route path="evidence-scorecard" element={<EvidenceScorecard />} />
       </Route>
 

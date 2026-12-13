@@ -163,6 +163,7 @@ function RecruiterDashboard() {
                   >
                     Configure Rubric
                   </Link>
+                  <Link to={`/recruiter/interview-designer/${job.id}`}>Configure Interview</Link>
                 </div>
               ))}
             </div>
