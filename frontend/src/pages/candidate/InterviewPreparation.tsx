@@ -1,12 +1,20 @@
-import { useState, useEffect } from 'react'
+
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../../services/api'
 
 function InterviewPreparation() {
-  const [cameraReady, setCameraReady] = useState(false)
   const [micReady, setMicReady] = useState(false)
+  const [micTesting, setMicTesting] = useState(false)
+  const [audioLevel, setAudioLevel] = useState(0)
   const [consent, setConsent] = useState(false)
   const [startStatus, setStartStatus] = useState('')
+  const [micError, setMicError] = useState('')
+
+  const streamRef = useRef<MediaStream | null>(null)
+  const audioContextRef = useRef<AudioContext | null>(null)
+  const animationRef = useRef<number | null>(null)
+
   const { jobId } = useParams<{ jobId: string }>()
   const navigate = useNavigate()
 
@@ -41,7 +49,7 @@ function InterviewPreparation() {
         )
 
         setInterviewConfig(response.data)
-      } catch (error: unknown) {
+      } catch {
         setConfigError(
           'Unable to load the interview configuration for this job.'
         )
@@ -53,9 +61,111 @@ function InterviewPreparation() {
     fetchInterviewConfig()
   }, [jobId])
 
+  const stopMicrophoneTest = () => {
+    if (animationRef.current !== null) {
+      cancelAnimationFrame(animationRef.current)
+      animationRef.current = null
+    }
+
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+    streamRef.current = null
+
+    if (audioContextRef.current) {
+      void audioContextRef.current.close()
+      audioContextRef.current = null
+    }
+
+    setMicTesting(false)
+    setAudioLevel(0)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (animationRef.current !== null) {
+        cancelAnimationFrame(animationRef.current)
+      }
+
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+
+      if (audioContextRef.current) {
+        void audioContextRef.current.close()
+      }
+    }
+  }, [])
+
+  const startMicrophoneTest = async () => {
+    try {
+      setMicError('')
+      setStartStatus('')
+
+      stopMicrophoneTest()
+      setMicReady(false)
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Microphone access is not supported by this browser.')
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: false,
+      })
+
+      streamRef.current = stream
+
+      const audioContext = new AudioContext()
+      audioContextRef.current = audioContext
+
+      await audioContext.resume()
+
+      const source = audioContext.createMediaStreamSource(stream)
+      const analyser = audioContext.createAnalyser()
+
+      analyser.fftSize = 256
+      source.connect(analyser)
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount)
+
+      setMicReady(true)
+      setMicTesting(true)
+
+      const updateAudioLevel = () => {
+        analyser.getByteTimeDomainData(dataArray)
+
+        let sum = 0
+
+        for (const value of dataArray) {
+          const normalized = (value - 128) / 128
+          sum += normalized * normalized
+        }
+
+        const rms = Math.sqrt(sum / dataArray.length)
+        const level = Math.min(100, Math.round(rms * 300))
+
+        setAudioLevel(level)
+
+        animationRef.current = requestAnimationFrame(updateAudioLevel)
+      }
+
+      updateAudioLevel()
+    } catch (error) {
+      stopMicrophoneTest()
+      setMicReady(false)
+
+      const message =
+        error instanceof Error ? error.message : 'Unable to access microphone.'
+
+      setMicError(
+        message.includes('Permission denied') ||
+        message.includes('NotAllowedError')
+          ? 'Microphone permission denied. Please allow microphone access in your browser.'
+          : message
+      )
+    }
+  }
+
   const handleStart = () => {
-    if (!cameraReady || !micReady) {
-      setStartStatus('Please confirm camera and microphone readiness.')
+    if (!micReady) {
+      setStartStatus('Please test your microphone before continuing.')
       return
     }
 
@@ -64,6 +174,7 @@ function InterviewPreparation() {
       return
     }
 
+    stopMicrophoneTest()
     navigate(`/candidate/interview-room/${jobId}`)
   }
 
@@ -109,7 +220,9 @@ function InterviewPreparation() {
 
               <div>
                 <p className="text-sm text-gray-500">Duration</p>
-                <p className="font-semibold">{interviewConfig.duration} minutes</p>
+                <p className="font-semibold">
+                  {interviewConfig.duration} minutes
+                </p>
               </div>
             </div>
 
@@ -144,40 +257,56 @@ function InterviewPreparation() {
         <div className="space-y-6 rounded-xl border border-gray-200 bg-white p-8">
           <section>
             <h2 className="mb-4 text-xl font-semibold text-gray-800">
-              Device Readiness
+              Microphone Readiness
             </h2>
 
-            <div className="space-y-4">
-              <label className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={cameraReady}
-                  onChange={(event) => {
-                    setCameraReady(event.target.checked)
-                    setStartStatus('')
-                  }}
-                  className="h-5 w-5"
-                />
-                <span className="text-gray-700">
-                  My camera is working and positioned correctly.
-                </span>
-              </label>
+            <p className="mb-4 text-gray-600">
+              Test your microphone and speak normally. The audio indicator
+              should move when your voice is detected.
+            </p>
 
-              <label className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={micReady}
-                  onChange={(event) => {
-                    setMicReady(event.target.checked)
-                    setStartStatus('')
-                  }}
-                  className="h-5 w-5"
-                />
-                <span className="text-gray-700">
-                  My microphone is working and my voice is clear.
+            <button
+              type="button"
+              onClick={
+                micTesting
+                  ? stopMicrophoneTest
+                  : startMicrophoneTest
+              }
+              className="rounded-lg bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700"
+            >
+              {micTesting ? 'Stop Microphone Test' : 'Test Microphone'}
+            </button>
+
+            <div className="mt-5">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-medium text-gray-700">
+                  Audio Level
                 </span>
-              </label>
+
+                <span className="text-sm font-semibold text-gray-600">
+                  {audioLevel}%
+                </span>
+              </div>
+
+              <div className="h-3 overflow-hidden rounded-full bg-gray-200">
+                <div
+                  className="h-full rounded-full bg-green-500 transition-all duration-100"
+                  style={{ width: `${audioLevel}%` }}
+                />
+              </div>
             </div>
+
+            {micReady && (
+              <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm font-medium text-green-700">
+                Microphone permission granted. Your microphone is ready.
+              </p>
+            )}
+
+            {micError && (
+              <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                {micError}
+              </p>
+            )}
           </section>
 
           <section className="border-t border-gray-100 pt-6">
@@ -221,7 +350,8 @@ function InterviewPreparation() {
           <button
             type="button"
             onClick={handleStart}
-            className="w-full rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700"
+            disabled={configLoading || !interviewConfig}
+            className="w-full rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             Complete Preparation
           </button>
