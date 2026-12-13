@@ -10,10 +10,16 @@ export interface InterviewTokenResponse {
 }
 
 const interviewService = {
-  async getInterviewToken(roomName: string): Promise<InterviewTokenResponse> {
+  async getInterviewToken(
+    roomName: string,
+    jobId: number
+  ): Promise<InterviewTokenResponse> {
     const response = await api.post<InterviewTokenResponse>(
       '/interviews/token',
-      { room_name: roomName }
+      {
+        room_name: roomName,
+        job_id: jobId,
+      }
     )
 
     return response.data

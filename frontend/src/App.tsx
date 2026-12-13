@@ -60,7 +60,9 @@ useEffect(() => {
         <Route path="resume-upload" element={<ResumeUpload />} />
         <Route path="job-matching" element={<JobMatching />} />
         <Route path="interview-preparation" element={<InterviewPreparation />} />
+        <Route path="interview-preparation/:jobId" element={<InterviewPreparation />} />
         <Route path="interview-room" element={<InterviewRoom />} />
+        <Route path="interview-room/:jobId" element={<InterviewRoom />} />
       </Route>
 
       {/* Recruiter protected routes */}

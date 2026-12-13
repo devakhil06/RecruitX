@@ -1,5 +1,5 @@
-
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import api from '../../services/api'
 
 interface JobRecommendation {
@@ -43,6 +43,7 @@ interface SelectionMessage {
 }
 
 function JobMatching() {
+    const navigate = useNavigate()
     const [recommendations, setRecommendations] = useState<JobRecommendation[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
@@ -350,6 +351,17 @@ function JobMatching() {
                                         >
                                             {selectionMessages[job.job_id].message}
                                         </p>
+                                    )}
+                                    {selectedJobs.includes(job.job_id) && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                navigate(`/candidate/interview-preparation/${job.job_id}`)
+                                            }
+                                            className="mt-4 rounded-lg bg-green-600 px-5 py-2.5 font-medium text-white hover:bg-green-700"
+                                        >
+                                            Prepare for Interview
+                                        </button>
                                     )}
                                 </div>
                             </div>

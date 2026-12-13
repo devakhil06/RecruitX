@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+import api from '../../services/api'
 import {
     LiveKitRoom,
     RoomAudioRenderer,
@@ -8,6 +10,7 @@ import '@livekit/components-styles'
 import interviewService from '../../services/interviewService'
 
 function InterviewRoom() {
+    const { jobId } = useParams<{ jobId: string }>()
     const [callStatus, setCallStatus] = useState<'Connected' | 'Active' | 'Closed'>('Closed')
     const [serverUrl, setServerUrl] = useState('')
     const [token, setToken] = useState('')
@@ -19,9 +22,17 @@ function InterviewRoom() {
             setLoading(true)
             setError('')
 
-            const roomName = `recruitx-interview-${Date.now()}`
-            const response = await interviewService.getInterviewToken(roomName)
+            if (!jobId) {
+                setError('No selected job found. Please select a job first.')
+                return
+            }
 
+            await api.get(`/interview-configs/candidate/${jobId}`)
+            const roomName = `recruitx-interview-${jobId}-${Date.now()}`
+            const response = await interviewService.getInterviewToken(
+                roomName,
+                Number(jobId)
+            )
             setServerUrl(response.server_url)
             setToken(response.token)
         } catch {
