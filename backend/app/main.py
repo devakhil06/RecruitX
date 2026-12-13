@@ -9,16 +9,18 @@ from app.models.user import User
 from app.models.resume import Resume
 from app.models.resume_profile import ResumeProfile
 from app.models.job import Job
+from app.models.job_selection import JobSelection
+from app.models.assessment_rubric import AssessmentRubric
 
 from app.routers.auth import router as auth_router
 from app.routers.resumes import router as resumes_router
 from app.routers.interviews import router as interviews_router
 from app.routers.jobs import router as jobs_router
 from app.routers.job_matching import router as job_matching_router
-
+from app.routers.job_selections import router as job_selections_router
+from app.routers.assessment_rubrics import router as assessment_rubrics_router
 
 Base.metadata.create_all(bind=engine)
-
 
 app = FastAPI(
     title="RecruitX API",
@@ -41,7 +43,8 @@ app.include_router(resumes_router)
 app.include_router(interviews_router)
 app.include_router(jobs_router)
 app.include_router(job_matching_router)
-
+app.include_router(job_selections_router)
+app.include_router(assessment_rubrics_router)
 
 @app.get("/")
 def home():

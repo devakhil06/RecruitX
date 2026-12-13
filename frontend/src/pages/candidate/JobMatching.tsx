@@ -28,22 +28,50 @@ interface RecommendationResponse {
     recommendations: JobRecommendation[]
 }
 
+interface JobSelection {
+    id: number
+    candidate_id: number
+    job_id: number
+    selection_status: string
+    created_at: string
+    updated_at: string | null
+}
+
+interface SelectionMessage {
+    type: 'success' | 'error'
+    message: string
+}
+
 function JobMatching() {
     const [recommendations, setRecommendations] = useState<JobRecommendation[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
+    const [selectingJobId, setSelectingJobId] = useState<number | null>(null)
+    const [selectedJobs, setSelectedJobs] = useState<number[]>([])
+    const [selectionMessages, setSelectionMessages] = useState<
+        Record<number, SelectionMessage>
+    >({})
 
     useEffect(() => {
-        const fetchRecommendations = async () => {
+        const fetchData = async () => {
             try {
                 setLoading(true)
                 setError('')
 
-                const response = await api.get<RecommendationResponse>(
-                    '/job-matching/recommendations'
-                )
+                const [recommendationResponse, selectionResponse] = await Promise.all([
+                    api.get<RecommendationResponse>(
+                        '/job-matching/recommendations'
+                    ),
+                    api.get<JobSelection[]>('/job-selections')
+                ])
 
-                setRecommendations(response.data.recommendations)
+                setRecommendations(recommendationResponse.data.recommendations)
+
+                const savedJobIds = selectionResponse.data
+                    .filter((selection) => selection.selection_status === 'selected')
+                    .map((selection) => selection.job_id)
+
+                setSelectedJobs(savedJobIds)
             } catch (err: unknown) {
                 if (
                     typeof err === 'object' &&
@@ -68,8 +96,57 @@ function JobMatching() {
             }
         }
 
-        fetchRecommendations()
+        fetchData()
     }, [])
+
+    const handleJobSelection = async (jobId: number) => {
+        try {
+            setSelectingJobId(jobId)
+
+            await api.post('/job-selections', {
+                job_id: jobId,
+            })
+
+            setSelectedJobs((previous) =>
+                previous.includes(jobId) ? previous : [...previous, jobId]
+            )
+
+            setSelectionMessages((previous) => ({
+                ...previous,
+                [jobId]: {
+                    type: 'success',
+                    message: 'Role selected successfully!',
+                },
+            }))
+        } catch (err: unknown) {
+            let errorMessage = 'Unable to select this role. Please try again.'
+
+            if (
+                typeof err === 'object' &&
+                err !== null &&
+                'response' in err
+            ) {
+                const apiError = err as {
+                    response?: {
+                        data?: { detail?: string }
+                    }
+                }
+
+                errorMessage =
+                    apiError.response?.data?.detail || errorMessage
+            }
+
+            setSelectionMessages((previous) => ({
+                ...previous,
+                [jobId]: {
+                    type: 'error',
+                    message: errorMessage,
+                },
+            }))
+        } finally {
+            setSelectingJobId(null)
+        }
+    }
 
     return (
         <div className="min-h-screen bg-gray-50 p-8">
@@ -244,6 +321,36 @@ function JobMatching() {
                                     <p className="mt-3 text-sm text-amber-700">
                                         {job.recommendation_status}
                                     </p>
+                                </div>
+
+                                <div className="mt-5 border-t border-gray-100 pt-4">
+                                    <button
+                                        type="button"
+                                        disabled={
+                                            selectingJobId !== null ||
+                                            selectedJobs.includes(job.job_id)
+                                        }
+                                        onClick={() => handleJobSelection(job.job_id)}
+                                        className="rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-400"
+                                    >
+                                        {selectedJobs.includes(job.job_id)
+                                            ? 'Role Selected'
+                                            : selectingJobId === job.job_id
+                                                ? 'Selecting...'
+                                                : 'Select This Role'}
+                                    </button>
+
+                                    {selectionMessages[job.job_id]?.message && (
+                                        <p
+                                            className={`mt-3 text-sm ${
+                                                selectionMessages[job.job_id].type === 'success'
+                                                    ? 'text-green-700'
+                                                    : 'text-red-700'
+                                            }`}
+                                        >
+                                            {selectionMessages[job.job_id].message}
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         ))}

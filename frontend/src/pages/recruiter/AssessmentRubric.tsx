@@ -1,23 +1,68 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import api from '../../services/api'
+
+interface Criterion {
+    name: string
+    weight: number
+}
+
+interface RubricResponse {
+    id: number
+    job_id: number
+    criteria: Criterion[]
+}
 
 function AssessmentRubric() {
-    const [criteria, setCriteria] = useState([
-        { name: 'React Knowledge', weight: 30 },
-        { name: 'JavaScript', weight: 25 },
-        { name: 'Problem Solving', weight: 20 },
-        { name: 'HTML/CSS', weight: 15 },
-        { name: 'Communication', weight: 10 },
-    ])
+    const { jobId } = useParams<{ jobId: string }>()
+
+    const [criteria, setCriteria] = useState<Criterion[]>([])
+    const [loading, setLoading] = useState(true)
+    const [saveStatus, setSaveStatus] = useState('')
+    const [error, setError] = useState('')
 
     const totalWeight = criteria.reduce(
         (total, item) => total + item.weight,
         0
     )
-    const [saveStatus, setSaveStatus] = useState('')
+
+    useEffect(() => {
+        const fetchRubric = async () => {
+            if (!jobId) {
+                setError('Please select a job before configuring its rubric.')
+                setLoading(false)
+                return
+            }
+
+            try {
+                const response = await api.get<RubricResponse>(
+                    `/assessment-rubrics/${jobId}`
+                )
+
+                setCriteria(response.data.criteria)
+            } catch (error: any) {
+                if (error.response?.status === 404) {
+                    setCriteria([
+                        { name: 'Technical Skills', weight: 40 },
+                        { name: 'Problem Solving', weight: 30 },
+                        { name: 'Communication', weight: 15 },
+                        { name: 'Role Knowledge', weight: 15 },
+                    ])
+                } else {
+                    setError('Unable to load assessment rubric.')
+                }
+            } finally {
+                setLoading(false)
+            }
+        }
+
+        fetchRubric()
+    }, [jobId])
 
     const handleWeightChange = (index: number, value: number) => {
         setSaveStatus('')
+
         setCriteria((previous) =>
             previous.map((item, i) =>
                 i === index ? { ...item, weight: value } : item
@@ -25,13 +70,37 @@ function AssessmentRubric() {
         )
     }
 
-    const handleSaveRubric = () => {
+    const handleSaveRubric = async () => {
+        if (!jobId) {
+            setSaveStatus('Please select a job first.')
+            return
+        }
+
         if (totalWeight !== 100) {
             setSaveStatus('Total weightage must equal 100%.')
             return
         }
 
-        setSaveStatus('Assessment rubric saved successfully!')
+        try {
+            setSaveStatus('')
+
+            await api.put(`/assessment-rubrics/${jobId}`, {
+                criteria,
+            })
+
+            setSaveStatus('Assessment rubric saved successfully!')
+        } catch (error: any) {
+            console.error('Failed to save rubric:', error)
+
+            setSaveStatus(
+                error.response?.data?.detail ||
+                'Failed to save assessment rubric.'
+            )
+        }
+    }
+
+    if (loading) {
+        return <p className="p-8 text-gray-600">Loading assessment rubric...</p>
     }
 
     return (
@@ -45,9 +114,15 @@ function AssessmentRubric() {
                     Configure evaluation criteria and their weightage for candidate assessment.
                 </p>
 
+                {error && (
+                    <p className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">
+                        {error}
+                    </p>
+                )}
+
                 <div className="rounded-xl border border-gray-200 bg-white p-8">
                     <h2 className="mb-6 text-xl font-semibold text-gray-800">
-                        Frontend Developer - Evaluation Criteria
+                        Job ID: {jobId || 'Not selected'}
                     </h2>
 
                     <div className="space-y-6">
@@ -69,7 +144,10 @@ function AssessmentRubric() {
                                     max="100"
                                     value={item.weight}
                                     onChange={(event) =>
-                                        handleWeightChange(index, Number(event.target.value))
+                                        handleWeightChange(
+                                            index,
+                                            Number(event.target.value)
+                                        )
                                     }
                                     className="w-full cursor-pointer"
                                 />
@@ -84,10 +162,11 @@ function AssessmentRubric() {
                             </span>
 
                             <span
-                                className={`font-bold ${totalWeight === 100
+                                className={`font-bold ${
+                                    totalWeight === 100
                                         ? 'text-green-700'
                                         : 'text-red-600'
-                                    }`}
+                                }`}
                             >
                                 {totalWeight}%
                             </span>
@@ -96,7 +175,8 @@ function AssessmentRubric() {
                         <button
                             type="button"
                             onClick={handleSaveRubric}
-                            className="mt-6 rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700"
+                            disabled={!jobId || !!error}
+                            className="mt-6 rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Save Assessment Rubric
                         </button>

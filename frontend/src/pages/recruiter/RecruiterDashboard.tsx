@@ -87,14 +87,6 @@ function RecruiterDashboard() {
         </Link>
       </div>
 
-      <div className="mb-6">
-        <Link
-          to="/recruiter/assessment-rubric"
-          className="inline-block rounded-lg bg-purple-600 px-6 py-3 font-medium text-white hover:bg-purple-700"
-        >
-          Configure Assessment Rubric
-        </Link>
-      </div>
 
       <div className="mb-6">
         <Link
@@ -165,6 +157,12 @@ function RecruiterDashboard() {
                   <p className="mt-1 text-sm text-gray-500">
                     Duration: {job.duration}
                   </p>
+                  <Link
+                    to={`/recruiter/assessment-rubric/${job.id}`}
+                    className="mt-4 inline-block rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700"
+                  >
+                    Configure Rubric
+                  </Link>
                 </div>
               ))}
             </div>
