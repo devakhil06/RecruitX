@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
     LiveKitRoom,
@@ -22,18 +22,21 @@ import {
     Sparkles,
 } from 'lucide-react'
 
-import api from '../../services/api'
 import interviewService from '../../services/interviewService'
+
+type CallStatus = 'Connected' | 'Active' | 'Closed'
 
 function InterviewRoom() {
     const { jobId } = useParams<{ jobId: string }>()
 
-    const [callStatus, setCallStatus] = useState<'Connected' | 'Active' | 'Closed'>('Closed')
+    const [callStatus, setCallStatus] = useState<CallStatus>('Closed')
     const [serverUrl, setServerUrl] = useState('')
     const [token, setToken] = useState('')
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
     const [elapsedSeconds, setElapsedSeconds] = useState(0)
+
+    const intentionalLeaveRef = useRef(false)
 
     useEffect(() => {
         if (callStatus !== 'Active') return
@@ -53,16 +56,14 @@ function InterviewRoom() {
     }
 
     const startInterview = async () => {
+        if (!jobId || !Number.isInteger(Number(jobId)) || Number(jobId) <= 0) {
+            setError('Invalid job selection. Please select a valid job first.')
+            return
+        }
+
         try {
             setLoading(true)
             setError('')
-
-            if (!jobId) {
-                setError('No selected job found. Please select a job first.')
-                return
-            }
-
-            await api.get(`/interview-configs/candidate/${jobId}`)
 
             const roomName = `recruitx-interview-${jobId}-${Date.now()}`
 
@@ -71,24 +72,59 @@ function InterviewRoom() {
                 Number(jobId)
             )
 
+            intentionalLeaveRef.current = false
             setElapsedSeconds(0)
+            setCallStatus('Closed')
             setServerUrl(response.server_url)
             setToken(response.token)
-        } catch {
-            setError('Unable to connect to the interview. Please try again.')
+        } catch (err: unknown) {
+            let message = 'Unable to connect to the interview. Please try again.'
+
+            if (typeof err === 'object' && err !== null && 'response' in err) {
+                const apiError = err as {
+                    response?: {
+                        data?: {
+                            detail?: string
+                        }
+                    }
+                }
+
+                message = apiError.response?.data?.detail || message
+            }
+
+            setError(message)
         } finally {
             setLoading(false)
         }
     }
 
     const leaveInterview = () => {
+        intentionalLeaveRef.current = true
         setToken('')
         setServerUrl('')
         setCallStatus('Closed')
         setElapsedSeconds(0)
     }
 
+    const handleRoomDisconnected = () => {
+        setToken('')
+        setServerUrl('')
+        setCallStatus('Closed')
+        setElapsedSeconds(0)
+
+        if (intentionalLeaveRef.current) {
+            intentionalLeaveRef.current = false
+            return
+        }
+
+        setError(
+            'Your interview connection was interrupted. Please reconnect to continue.'
+        )
+    }
+
     const startActiveInterview = () => {
+        if (callStatus !== 'Connected') return
+
         setElapsedSeconds(0)
         setCallStatus('Active')
     }
@@ -135,8 +171,11 @@ function InterviewRoom() {
                         connect={true}
                         audio={true}
                         video={false}
-                        onDisconnected={leaveInterview}
-                        onConnected={() => setCallStatus('Connected')}
+                        onDisconnected={handleRoomDisconnected}
+                        onConnected={() => {
+                            setError('')
+                            setCallStatus('Connected')
+                        }}
                         className="min-h-[70vh] overflow-hidden rounded-2xl border border-slate-700 bg-slate-900"
                     >
                         <RoomAudioRenderer />
@@ -314,7 +353,10 @@ function InterviewRoom() {
 
                 {/* Connection error */}
                 {error && (
-                    <div className="mt-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                    <div
+                        role="alert"
+                        className="mt-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4"
+                    >
                         <AlertCircle className="mt-0.5 shrink-0 text-red-600" size={20} />
                         <p className="text-sm leading-6 text-red-700">
                             {error}

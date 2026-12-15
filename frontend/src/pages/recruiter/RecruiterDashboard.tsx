@@ -12,6 +12,9 @@ import {
   Clock,
   GraduationCap,
   ChartNoAxesCombined,
+  LoaderCircle,
+  AlertCircle,
+  Info,
 } from 'lucide-react'
 import api from '../../services/api'
 
@@ -33,30 +36,12 @@ function RecruiterDashboard() {
   const [loadingJobs, setLoadingJobs] = useState(true)
   const [jobsError, setJobsError] = useState('')
 
-  const shortlistedCandidates = [
-    {
-      name: 'Siddartha',
-      role: 'Frontend Developer',
-      skills: 'React, JavaScript, HTML, CSS',
-      score: 95,
-    },
-    {
-      name: 'Akhil',
-      role: 'Python Developer',
-      skills: 'Python, SQL, Machine Learning',
-      score: 92,
-    },
-  ]
-
-  const topPerformers = [
-    { name: 'Siddartha', role: 'Frontend Developer', score: 95 },
-    { name: 'Akhil', role: 'Python Developer', score: 92 },
-    { name: 'Shashank', role: 'AI/ML Engineer', score: 89 },
-  ]
-
   useEffect(() => {
     const fetchJobs = async () => {
       try {
+        setLoadingJobs(true)
+        setJobsError('')
+
         const response = await api.get<Job[]>('/jobs')
         setJobs(response.data)
       } catch (error) {
@@ -74,7 +59,6 @@ function RecruiterDashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-8">
-
       {/* Welcome section */}
       <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div>
@@ -103,7 +87,9 @@ function RecruiterDashboard() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-slate-500">Saved Jobs</p>
+              <p className="text-sm font-medium text-slate-500">
+                Saved Jobs
+              </p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
                 {loadingJobs ? '...' : jobs.length}
               </p>
@@ -123,16 +109,14 @@ function RecruiterDashboard() {
               <p className="text-sm font-medium text-slate-500">
                 Shortlisted Candidates
               </p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">
-                {shortlistedCandidates.length}
-              </p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">—</p>
             </div>
             <div className="rounded-xl bg-violet-50 p-3 text-violet-600">
               <UsersRound size={23} />
             </div>
           </div>
           <p className="mt-3 text-sm text-slate-500">
-            Candidates in the displayed sample list
+            Awaiting recruiter candidate-list API
           </p>
         </div>
 
@@ -142,16 +126,14 @@ function RecruiterDashboard() {
               <p className="text-sm font-medium text-slate-500">
                 Top Performers
               </p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">
-                {topPerformers.length}
-              </p>
+              <p className="mt-2 text-3xl font-bold text-slate-900">—</p>
             </div>
             <div className="rounded-xl bg-amber-50 p-3 text-amber-600">
               <Trophy size={23} />
             </div>
           </div>
           <p className="mt-3 text-sm text-slate-500">
-            Candidates in the displayed sample list
+            Awaiting completed evaluation results
           </p>
         </div>
       </section>
@@ -220,16 +202,17 @@ function RecruiterDashboard() {
         </div>
       </section>
 
-      {/* Jobs and shortlisted candidates */}
+      {/* Jobs and candidate information */}
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-
-        {/* Past jobs */}
+        {/* Configured jobs */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Past Jobs</h2>
+              <h2 className="text-xl font-bold text-slate-900">
+                Configured Jobs
+              </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Your configured job openings
+                Your saved job openings
               </p>
             </div>
             <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
@@ -238,13 +221,15 @@ function RecruiterDashboard() {
           </div>
 
           {loadingJobs ? (
-            <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">
+            <div className="flex items-center justify-center gap-2 rounded-xl bg-slate-50 p-5 text-sm text-slate-500">
+              <LoaderCircle size={18} className="animate-spin" />
               Loading saved jobs...
-            </p>
+            </div>
           ) : jobsError ? (
-            <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+            <div className="flex items-start gap-2 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" />
               {jobsError}
-            </p>
+            </div>
           ) : jobs.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
               <BriefcaseBusiness className="mx-auto text-slate-400" size={32} />
@@ -288,7 +273,9 @@ function RecruiterDashboard() {
                       <span className="font-medium text-slate-700">
                         Required Skills:
                       </span>{' '}
-                      {job.required_skills.join(', ')}
+                      {job.required_skills?.length
+                        ? job.required_skills.join(', ')
+                        : 'Not specified'}
                     </p>
                     <p className="flex items-center gap-2">
                       <GraduationCap size={16} className="shrink-0 text-slate-400" />
@@ -312,6 +299,7 @@ function RecruiterDashboard() {
                       <ClipboardCheck size={16} />
                       Configure Rubric
                     </Link>
+
                     <Link
                       to={`/recruiter/interview-designer/${job.id}`}
                       className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
@@ -326,7 +314,7 @@ function RecruiterDashboard() {
           )}
         </div>
 
-        {/* Shortlisted candidates */}
+        {/* Candidate overview */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center justify-between">
             <div>
@@ -334,7 +322,7 @@ function RecruiterDashboard() {
                 Shortlisted Candidates
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Candidate eligibility overview
+                Candidate selection overview
               </p>
             </div>
             <div className="rounded-xl bg-violet-50 p-3 text-violet-600">
@@ -342,45 +330,15 @@ function RecruiterDashboard() {
             </div>
           </div>
 
-          <div className="space-y-4">
-            {shortlistedCandidates.map((candidate) => (
-              <div
-                key={candidate.name}
-                className="rounded-xl border border-slate-200 p-4 transition hover:bg-slate-50"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">
-                    {candidate.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-bold text-slate-900">
-                      {candidate.name}
-                    </h3>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {candidate.role}
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                    {candidate.score}%
-                  </span>
-                </div>
-
-                <p className="mt-4 text-sm text-slate-500">
-                  <span className="font-medium text-slate-700">Skills:</span>{' '}
-                  {candidate.skills}
-                </p>
-
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className="h-full rounded-full bg-emerald-500"
-                    style={{ width: `${candidate.score}%` }}
-                  />
-                </div>
-                <p className="mt-2 text-xs font-medium text-emerald-700">
-                  Eligibility Score: {candidate.score}%
-                </p>
-              </div>
-            ))}
+          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+            <Info className="mx-auto text-slate-400" size={30} />
+            <h3 className="mt-3 font-semibold text-slate-800">
+              Candidate list unavailable
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              A recruiter-authorized endpoint for viewing selected candidates
+              is required before candidate details can be displayed here.
+            </p>
           </div>
         </div>
       </section>
@@ -389,9 +347,11 @@ function RecruiterDashboard() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Top Performers</h2>
+            <h2 className="text-xl font-bold text-slate-900">
+              Top Performers
+            </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Candidate performance overview
+              Candidate evaluation overview
             </p>
           </div>
           <div className="rounded-xl bg-amber-50 p-3 text-amber-600">
@@ -399,31 +359,17 @@ function RecruiterDashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {topPerformers.map((candidate, index) => (
-            <div
-              key={candidate.name}
-              className="flex items-center gap-3 rounded-xl border border-slate-200 p-4"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 font-bold text-amber-700">
-                {index + 1}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate font-semibold text-slate-900">
-                  {candidate.name}
-                </h3>
-                <p className="mt-1 truncate text-sm text-slate-500">
-                  {candidate.role}
-                </p>
-              </div>
-              <span className="font-bold text-emerald-700">
-                {candidate.score}%
-              </span>
-            </div>
-          ))}
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+          <Trophy className="mx-auto text-slate-400" size={30} />
+          <h3 className="mt-3 font-semibold text-slate-800">
+            Evaluation results pending
+          </h3>
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-500">
+            Candidate rankings and performance scores will appear after
+            assessment and interview evaluation results are available.
+          </p>
         </div>
       </section>
-
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 from uuid import uuid4
+import json
 
 from fastapi import (
     APIRouter,
@@ -12,8 +13,6 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-
-from app.celery_app import celery_app
 from app.database import get_db
 from app.models.resume import Resume
 from app.models.resume_profile import ResumeProfile
@@ -24,6 +23,7 @@ from app.schemas.resume import (
     ProjectUpdate,
     SkillUpdate,
 )
+from app.models.outbox_event import OutboxEvent
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +112,19 @@ async def upload_resume(
         )
 
         db.add(new_profile)
+
+        # Create outbox event in the same transaction
+        outbox_event = OutboxEvent(
+            event_type="resume.uploaded",
+            payload=json.dumps({
+                "resume_id": new_resume.id
+            }),
+            status="pending"
+        )
+
+        db.add(outbox_event)
+
+        # Save resume, profile, and event together
         db.commit()
         db.refresh(new_resume)
 

@@ -1,19 +1,45 @@
 
 from datetime import datetime, timezone
 
+from celery.exceptions import Retry
+from sqlalchemy import text
+
 from app.celery_app import celery_app
-from app.database import SessionLocal
+from app.database import SessionLocal, engine
 from app.models.resume import Resume
 from app.models.resume_profile import ResumeProfile
 from app.services.resume_parser import extract_pdf_text
 from app.services.resume_nlp import extract_candidate_information
 
 
-@celery_app.task(name="app.tasks.resume_tasks.process_resume")
-def process_resume(resume_id: int):
+@celery_app.task(
+    name="app.tasks.resume_tasks.process_resume",
+    bind=True,
+    max_retries=3,
+    default_retry_delay=10,
+)
+def process_resume(self, resume_id: int):
     db = SessionLocal()
 
+    # Dedicated connection keeps the PostgreSQL advisory lock
+    # active throughout processing, including across commits.
+    lock_connection = None
+    lock_acquired = False
+
     try:
+        lock_connection = engine.connect()
+
+        lock_acquired = lock_connection.execute(
+            text("SELECT pg_try_advisory_lock(0, :resume_id)"),
+            {"resume_id": resume_id}
+        ).scalar()
+
+        if not lock_acquired:
+            return {
+                "status": "already_processing",
+                "resume_id": resume_id
+            }
+
         # Find the uploaded resume.
         resume = (
             db.query(Resume)
@@ -42,6 +68,14 @@ def process_resume(resume_id: int):
             db.add(profile)
             db.commit()
             db.refresh(profile)
+
+        # Avoid unnecessary duplicate processing.
+        if profile.processing_status in ("completed", "needs_ocr"):
+            return {
+                "status": "already_processed",
+                "resume_id": resume_id,
+                "processing_status": profile.processing_status
+            }
 
         # Mark processing as started.
         profile.processing_status = "processing"
@@ -96,6 +130,9 @@ def process_resume(resume_id: int):
             "projects_count": len(nlp_data["projects"])
         }
 
+    except Retry:
+        raise
+
     except Exception as error:
         db.rollback()
 
@@ -116,11 +153,26 @@ def process_resume(resume_id: int):
         except Exception:
             db.rollback()
 
-        return {
-            "status": "failed",
-            "resume_id": resume_id,
-            "error": str(error)
-        }
+        # Ask Celery to retry the task.
+        raise self.retry(exc=error)
 
     finally:
-        db.close()
+        # Release the advisory lock using the same connection.
+        try:
+            if lock_connection is not None:
+                try:
+                    if lock_acquired:
+                        lock_connection.execute(
+                            text(
+                                "SELECT pg_advisory_unlock(0, :resume_id)"
+                            ),
+                            {"resume_id": resume_id}
+                        )
+                        lock_connection.commit()
+                except Exception:
+                    lock_connection.invalidate()
+                    raise
+                finally:
+                    lock_connection.close()
+        finally:
+            db.close()

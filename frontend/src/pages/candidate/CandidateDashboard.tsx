@@ -1,3 +1,5 @@
+
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FileText,
@@ -9,52 +11,129 @@ import {
   Lightbulb,
   Target,
   ChartNoAxesCombined,
+  LoaderCircle,
+  AlertCircle,
 } from 'lucide-react'
-const recommendedRoles = [
-  {
-    title: 'Frontend Developer',
-    company: 'ABC Technologies',
-    skills: 'React, TypeScript, HTML, CSS',
-    score: 85,
-  },
-  {
-    title: 'Python Developer',
-    company: 'XYZ Solutions',
-    skills: 'Python, SQL, FastAPI',
-    score: 78,
-  },
-]
+import api from '../../services/api'
 
-const openRoles = [
-  {
-    title: 'Full Stack Developer',
-    company: 'Tech Solutions',
-    skills: 'React, Node.js, MongoDB',
-  },
-  {
-    title: 'AI/ML Engineer',
-    company: 'Innovate AI',
-    skills: 'Python, Machine Learning, NLP',
-  },
-]
+interface JobRecommendation {
+  job_id: number
+  title: string
+  company_name: string
+  description: string
+  required_skills: string[]
+  experience_required: string
+  qualification: string
+  assessment_type: string
+  difficulty: string
+  duration: string
+  match_percentage: number
+  matched_skills: string[]
+  missing_skills: string[]
+  confirmed_candidate_skills: string[]
+  project_context_used: boolean
+  recommendation_status: string
+}
 
-const pastInterviews = [
-  {
-    role: 'Frontend Developer',
-    date: '20 November 2026',
-    status: 'Completed',
-  },
-  {
-    role: 'Python Developer',
-    date: '25 November 2026',
-    status: 'Pending Review',
-  },
-]
+interface RecommendationResponse {
+  resume_id: number
+  processing_status: string
+  total_jobs: number
+  recommendations: JobRecommendation[]
+}
+
+interface JobSelection {
+  id: number
+  candidate_id: number
+  job_id: number
+  selection_status: string
+  created_at: string
+  updated_at: string | null
+}
 
 function CandidateDashboard() {
+  const [recommendations, setRecommendations] = useState<JobRecommendation[]>([])
+  const [selectedJobs, setSelectedJobs] = useState<number[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true)
+        setError('')
+
+        const [recommendationResponse, selectionResponse] = await Promise.all([
+          api.get<RecommendationResponse>('/job-matching/recommendations'),
+          api.get<JobSelection[]>('/job-selections'),
+        ])
+
+        setRecommendations(recommendationResponse.data.recommendations)
+
+        setSelectedJobs(
+          selectionResponse.data
+            .filter((selection) => selection.selection_status === 'selected')
+            .map((selection) => selection.job_id)
+        )
+      } catch (err: unknown) {
+        if (typeof err === 'object' && err !== null && 'response' in err) {
+          const apiError = err as {
+            response?: { data?: { detail?: string } }
+          }
+
+          setError(
+            apiError.response?.data?.detail ||
+              'Unable to load dashboard information.'
+          )
+        } else {
+          setError('Unable to connect to the server. Please try again.')
+        }
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchDashboardData()
+  }, [])
+
+  const openRoles = recommendations.filter(
+    (job) => !selectedJobs.includes(job.job_id)
+  )
+
+  const missingSkills = Array.from(
+    new Set(recommendations.flatMap((job) => job.missing_skills || []))
+  )
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[300px] items-center justify-center gap-3 text-gray-600">
+        <LoaderCircle className="h-6 w-6 animate-spin" />
+        <span>Loading your dashboard...</span>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-red-200 bg-red-50 p-6 text-red-700">
+        <div className="flex items-center gap-2 font-semibold">
+          <AlertCircle className="h-5 w-5" />
+          Unable to load dashboard
+        </div>
+        <p className="mt-2 text-sm">{error}</p>
+        <Link
+          to="/candidate/resume-upload"
+          className="mt-4 inline-flex items-center gap-2 font-medium underline"
+        >
+          Upload or check your resume
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto w-full max-w-7xl space-y-8">
-
       {/* Welcome section */}
       <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div>
@@ -87,7 +166,7 @@ function CandidateDashboard() {
                 Recommended Roles
               </p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {recommendedRoles.length}
+                {recommendations.length}
               </p>
             </div>
             <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
@@ -112,7 +191,7 @@ function CandidateDashboard() {
             </div>
           </div>
           <p className="mt-3 text-sm text-slate-500">
-            Opportunities to explore
+            Opportunities you have not selected
           </p>
         </div>
 
@@ -120,18 +199,18 @@ function CandidateDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-slate-500">
-                Past Interviews
+                Selected Jobs
               </p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {pastInterviews.length}
+                {selectedJobs.length}
               </p>
             </div>
             <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
-              <Mic size={23} />
+              <UserRoundCheck size={23} />
             </div>
           </div>
           <p className="mt-3 text-sm text-slate-500">
-            Your interview history
+            Jobs selected for consideration
           </p>
         </div>
       </section>
@@ -216,7 +295,6 @@ function CandidateDashboard() {
 
       {/* Recommended roles and open roles */}
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5 flex items-center justify-between">
             <div>
@@ -233,39 +311,52 @@ function CandidateDashboard() {
           </div>
 
           <div className="space-y-4">
-            {recommendedRoles.map((role) => (
-              <div
-                key={role.title}
-                className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-200 hover:bg-slate-50/70"
-              >
-                <h3 className="font-bold text-slate-900">{role.title}</h3>
-                <p className="mt-1 text-sm text-slate-600">{role.company}</p>
-                <p className="mt-3 text-sm text-slate-500">
-                  <span className="font-medium text-slate-700">Skills:</span>{' '}
-                  {role.skills}
-                </p>
+            {recommendations.length > 0 ? (
+              recommendations.map((role) => (
+                <div
+                  key={role.job_id}
+                  className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-200 hover:bg-slate-50/70"
+                >
+                  <h3 className="font-bold text-slate-900">{role.title}</h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {role.company_name}
+                  </p>
+                  <p className="mt-3 text-sm text-slate-500">
+                    <span className="font-medium text-slate-700">Skills:</span>{' '}
+                    {role.required_skills?.length
+                      ? role.required_skills.join(', ')
+                      : 'Not specified'}
+                  </p>
 
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-emerald-700">
-                    Eligibility: {role.score}%
-                  </span>
-                  <button
-                    type="button"
-                    className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
-                    onClick={() => alert(`Viewing ${role.title}`)}
-                  >
-                    View Details
-                  </button>
-                </div>
+                  <div className="mt-4 flex items-center justify-between gap-3">
+                    <span className="text-sm font-semibold text-emerald-700">
+                      Match: {role.match_percentage.toFixed(1)}%
+                    </span>
+                    <Link
+                      to="/candidate/job-matching"
+                      className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                    >
+                      View Details
+                      <ArrowRight size={15} />
+                    </Link>
+                  </div>
 
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className="h-full rounded-full bg-emerald-500"
-                    style={{ width: `${role.score}%` }}
-                  />
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-emerald-500"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, role.match_percentage))}%`,
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">
+                No job recommendations are available yet. Review your resume
+                skills and check again.
+              </p>
+            )}
           </div>
         </div>
 
@@ -274,7 +365,7 @@ function CandidateDashboard() {
             <div>
               <h2 className="text-xl font-bold text-slate-900">Open Roles</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Explore more job opportunities
+                Recommended jobs you have not selected
               </p>
             </div>
             <div className="rounded-xl bg-violet-50 p-3 text-violet-600">
@@ -283,26 +374,38 @@ function CandidateDashboard() {
           </div>
 
           <div className="space-y-4">
-            {openRoles.map((role) => (
-              <div
-                key={role.title}
-                className="rounded-xl border border-slate-200 p-4 transition hover:border-violet-200 hover:bg-slate-50/70"
-              >
-                <h3 className="font-bold text-slate-900">{role.title}</h3>
-                <p className="mt-1 text-sm text-slate-600">{role.company}</p>
-                <p className="mt-3 text-sm text-slate-500">
-                  <span className="font-medium text-slate-700">Skills:</span>{' '}
-                  {role.skills}
-                </p>
-                <button
-                  type="button"
-                  className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
-                  onClick={() => alert(`Applying for ${role.title}`)}
+            {openRoles.length > 0 ? (
+              openRoles.map((role) => (
+                <div
+                  key={role.job_id}
+                  className="rounded-xl border border-slate-200 p-4 transition hover:border-violet-200 hover:bg-slate-50/70"
                 >
-                  Apply
-                </button>
-              </div>
-            ))}
+                  <h3 className="font-bold text-slate-900">{role.title}</h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {role.company_name}
+                  </p>
+                  <p className="mt-3 text-sm text-slate-500">
+                    <span className="font-medium text-slate-700">Skills:</span>{' '}
+                    {role.required_skills?.length
+                      ? role.required_skills.join(', ')
+                      : 'Not specified'}
+                  </p>
+                  <Link
+                    to="/candidate/job-matching"
+                    className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                  >
+                    Explore Job
+                    <ArrowRight size={15} />
+                  </Link>
+                </div>
+              ))
+            ) : (
+              <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">
+                {recommendations.length === 0
+                  ? 'No open roles are available at the moment.'
+                  : 'You have selected all currently recommended jobs.'}
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -321,44 +424,28 @@ function CandidateDashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {pastInterviews.map((interview) => (
-            <div
-              key={interview.role}
-              className="rounded-xl border border-slate-200 p-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="font-semibold text-slate-900">
-                  {interview.role}
-                </h3>
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  interview.status === 'Completed'
-                    ? 'bg-emerald-50 text-emerald-700'
-                    : 'bg-amber-50 text-amber-700'
-                }`}>
-                  {interview.status}
-                </span>
-              </div>
-              <p className="mt-3 flex items-center gap-2 text-sm text-slate-500">
-                <Clock size={16} />
-                Interview Date: {interview.date}
-              </p>
-            </div>
-          ))}
+        <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center">
+          <Clock className="mx-auto h-8 w-8 text-slate-400" />
+          <p className="mt-3 font-semibold text-slate-700">
+            Interview history is not available yet
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            Your interview sessions and results will appear here once the
+            interview history API is available.
+          </p>
         </div>
       </section>
 
-      {/* Eligibility scores and improvement tips */}
+      {/* Match scores and improvement tips */}
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-6 flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-slate-900">
-                Role Eligibility Scores
+                Role Match Scores
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Your sample role match overview
+                Profile similarity for recommended roles
               </p>
             </div>
             <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
@@ -367,25 +454,39 @@ function CandidateDashboard() {
           </div>
 
           <div className="space-y-6">
-            {recommendedRoles.map((role) => (
-              <div key={role.title}>
-                <div className="mb-2 flex justify-between gap-3">
-                  <span className="font-medium text-slate-700">
-                    {role.title}
-                  </span>
-                  <span className="font-bold text-blue-700">
-                    {role.score}%
-                  </span>
+            {recommendations.length > 0 ? (
+              recommendations.map((role) => (
+                <div key={role.job_id}>
+                  <div className="mb-2 flex justify-between gap-3">
+                    <span className="font-medium text-slate-700">
+                      {role.title}
+                    </span>
+                    <span className="font-bold text-blue-700">
+                      {role.match_percentage.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-blue-600"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, role.match_percentage))}%`,
+                      }}
+                    />
+                  </div>
                 </div>
-                <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className="h-full rounded-full bg-blue-600"
-                    style={{ width: `${role.score}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-sm text-slate-500">
+                Match scores will appear when job recommendations are available.
+              </p>
+            )}
           </div>
+
+          <p className="mt-5 text-xs text-slate-500">
+            These percentages represent text-similarity scores between your
+            confirmed profile information and job requirements. They are not
+            probabilities of selection.
+          </p>
 
           <Link
             to="/candidate/job-matching"
@@ -399,10 +500,10 @@ function CandidateDashboard() {
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-slate-900">
-                Tips to Improve
+                Skills to Improve
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Small steps to strengthen your profile
+                Skills missing from your current job matches
               </p>
             </div>
             <div className="rounded-xl bg-amber-50 p-3 text-amber-600">
@@ -411,36 +512,41 @@ function CandidateDashboard() {
           </div>
 
           <div className="space-y-3">
-            <div className="rounded-xl bg-blue-50 p-4">
-              <h3 className="font-semibold text-slate-900">
-                Improve React Skills
-              </h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Practice React hooks, components, and state management.
-              </p>
-            </div>
+            {missingSkills.length > 0 ? (
+              missingSkills.map((skill) => (
+                <div
+                  key={skill}
+                  className="rounded-xl bg-amber-50 p-4"
+                >
+                  <h3 className="font-semibold text-slate-900">{skill}</h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    This skill appears in the requirements of one or more
+                    recommended roles but is not currently confirmed in your profile.
+                  </p>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl bg-emerald-50 p-4">
+                <h3 className="font-semibold text-slate-900">
+                  No missing skills identified
+                </h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  {recommendations.length > 0
+                    ? 'Your confirmed skills cover the listed requirements in your current recommendations.'
+                    : 'Skill suggestions will appear when job recommendations are available.'}
+                </p>
+              </div>
+            )}
 
-            <div className="rounded-xl bg-violet-50 p-4">
-              <h3 className="font-semibold text-slate-900">
-                Strengthen SQL Knowledge
-              </h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Practice SQL queries, joins, and database operations.
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-emerald-50 p-4">
-              <h3 className="font-semibold text-slate-900">
-                Practice Technical Interviews
-              </h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Improve problem-solving and technical communication.
-              </p>
-            </div>
+            <Link
+              to="/candidate/skill-review"
+              className="inline-flex items-center gap-2 pt-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
+            >
+              Review confirmed skills <ArrowRight size={16} />
+            </Link>
           </div>
         </div>
       </section>
-
     </div>
   )
 }

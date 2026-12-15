@@ -43,6 +43,14 @@ const availableCategories = [
     'Confidence',
 ]
 
+const defaultCriteria: Criterion[] = [
+    { name: 'Technical Knowledge', weight: 30 },
+    { name: 'Problem Solving', weight: 25 },
+    { name: 'Project Understanding', weight: 20 },
+    { name: 'Communication', weight: 15 },
+    { name: 'Confidence', weight: 10 },
+]
+
 const categoryIcons: Record<string, typeof Target> = {
     'Technical Knowledge': Brain,
     'Problem Solving': Target,
@@ -59,6 +67,35 @@ const categoryDescriptions: Record<string, string> = {
     'Confidence': 'Assess confidence and clarity during responses.',
 }
 
+const getApiErrorMessage = (error: unknown, fallback: string) => {
+    if (
+        typeof error === 'object' &&
+        error !== null &&
+        'response' in error
+    ) {
+        const response = error.response
+
+        if (
+            typeof response === 'object' &&
+            response !== null &&
+            'data' in response
+        ) {
+            const data = response.data
+
+            if (
+                typeof data === 'object' &&
+                data !== null &&
+                'detail' in data &&
+                typeof data.detail === 'string'
+            ) {
+                return data.detail
+            }
+        }
+    }
+
+    return fallback
+}
+
 function InterviewDesigner() {
     const { jobId } = useParams<{ jobId: string }>()
 
@@ -66,24 +103,15 @@ function InterviewDesigner() {
     const [tone, setTone] = useState('Professional')
     const [duration, setDuration] = useState('30')
 
-    const [categories, setCategories] = useState([
-        'Technical Knowledge',
-        'Problem Solving',
-        'Project Understanding',
-        'Communication',
-        'Confidence',
+    const [categories, setCategories] = useState<string[]>([
+        ...availableCategories,
     ])
 
-    const [criteria, setCriteria] = useState<Criterion[]>([
-        { name: 'Technical Knowledge', weight: 30 },
-        { name: 'Problem Solving', weight: 25 },
-        { name: 'Project Understanding', weight: 20 },
-        { name: 'Communication', weight: 15 },
-        { name: 'Confidence', weight: 10 },
-    ])
+    const [criteria, setCriteria] = useState<Criterion[]>(defaultCriteria)
 
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
+    const [testingMic, setTestingMic] = useState(false)
     const [saveStatus, setSaveStatus] = useState('')
     const [error, setError] = useState('')
     const [micStatus, setMicStatus] = useState('Not tested')
@@ -100,7 +128,13 @@ function InterviewDesigner() {
     const isWeightValid = totalWeight === 100
 
     useEffect(() => {
+        let isMounted = true
+
         const fetchConfig = async () => {
+            setLoading(true)
+            setError('')
+            setSaveStatus('')
+
             if (!jobId || !/^\d+$/.test(jobId) || Number(jobId) <= 0) {
                 setError('Invalid job ID. Please select a valid job.')
                 setLoading(false)
@@ -112,46 +146,123 @@ function InterviewDesigner() {
                     `/interview-configs/${jobId}`
                 )
 
+                if (!isMounted) return
+
                 const config = response.data
+
+                if (
+                    !config ||
+                    !Array.isArray(config.categories) ||
+                    !Array.isArray(config.criteria)
+                ) {
+                    throw new Error('Invalid interview configuration received.')
+                }
+
+                const validCategories = config.categories.filter(
+                    (category) => availableCategories.includes(category)
+                )
+
+                // Preserve all available criteria, including unselected ones.
+                const savedCriteria = new Map(
+                    config.criteria
+                        .filter(
+                            (item) =>
+                                availableCategories.includes(item.name) &&
+                                Number.isFinite(item.weight) &&
+                                item.weight >= 0 &&
+                                item.weight <= 100
+                        )
+                        .map((item) => [item.name, item.weight])
+                )
+
+                const mergedCriteria = defaultCriteria.map((item) => ({
+                    ...item,
+                    weight: savedCriteria.get(item.name) ?? item.weight,
+                }))
 
                 setDifficulty(config.difficulty)
                 setTone(config.tone)
                 setDuration(String(config.duration))
-                setCategories(config.categories)
-                setCriteria(config.criteria)
-            } catch (err: any) {
-                if (err.response?.status === 404) {
-                    setSaveStatus('No saved interview configuration. Default settings loaded.')
+                setCategories(validCategories)
+                setCriteria(mergedCriteria)
+            } catch (err: unknown) {
+                if (!isMounted) return
+
+                const status =
+                    typeof err === 'object' &&
+                    err !== null &&
+                    'response' in err &&
+                    typeof err.response === 'object' &&
+                    err.response !== null &&
+                    'status' in err.response
+                        ? err.response.status
+                        : undefined
+
+                if (status === 404) {
+                    setDifficulty('Medium')
+                    setTone('Professional')
+                    setDuration('30')
+                    setCategories([...availableCategories])
+                    setCriteria(defaultCriteria)
+                    setSaveStatus(
+                        'No saved interview configuration. Default settings loaded.'
+                    )
                 } else {
                     setError(
-                        err.response?.data?.detail ||
-                        'Unable to load interview configuration.'
+                        getApiErrorMessage(
+                            err,
+                            'Unable to load interview configuration.'
+                        )
                     )
                 }
             } finally {
-                setLoading(false)
+                if (isMounted) {
+                    setLoading(false)
+                }
             }
         }
 
         fetchConfig()
+
+        return () => {
+            isMounted = false
+        }
     }, [jobId])
 
     const testMicrophone = async () => {
+        if (testingMic) return
+
         if (!navigator.mediaDevices?.getUserMedia) {
-            setMicStatus('Microphone testing is not supported by this browser or connection.')
+            setMicStatus(
+                'Microphone permission testing is not supported by this browser or connection.'
+            )
             return
         }
+
+        setTestingMic(true)
+        setMicStatus('Checking microphone permission...')
 
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
                 audio: true,
             })
 
-            setMicStatus('Microphone is working.')
+            const audioTracks = stream.getAudioTracks()
+            const microphoneAvailable = audioTracks.length > 0
 
             stream.getTracks().forEach((track) => track.stop())
+
+            setMicStatus(
+                microphoneAvailable
+                    ? 'Microphone permission granted and audio input detected.'
+                    : 'Microphone permission granted, but no audio input was detected.'
+            )
         } catch {
-            setMicStatus('Microphone access denied or unavailable.')
+            setMicStatus(
+                'Microphone access denied or unavailable. Check browser permissions and microphone connection.'
+            )
+        } finally {
+            setTestingMic(false)
         }
     }
 
@@ -188,6 +299,25 @@ function InterviewDesigner() {
             return
         }
 
+        if (selectedCriteria.length !== categories.length) {
+            setSaveStatus(
+                'Please ensure every selected category has an evaluation criterion.'
+            )
+            return
+        }
+
+        if (
+            selectedCriteria.some(
+                (item) =>
+                    !Number.isFinite(item.weight) ||
+                    item.weight < 0 ||
+                    item.weight > 100
+            )
+        ) {
+            setSaveStatus('Please enter valid evaluation weights.')
+            return
+        }
+
         if (totalWeight !== 100) {
             setSaveStatus(
                 `Selected evaluation criteria must total 100%. Current total: ${totalWeight}%.`
@@ -209,12 +339,14 @@ function InterviewDesigner() {
             })
 
             setSaveStatus('Interview configuration saved successfully!')
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Failed to save interview configuration:', err)
 
             setSaveStatus(
-                err.response?.data?.detail ||
-                'Failed to save interview configuration.'
+                getApiErrorMessage(
+                    err,
+                    'Failed to save interview configuration.'
+                )
             )
         } finally {
             setSaving(false)
@@ -232,7 +364,6 @@ function InterviewDesigner() {
 
     return (
         <div className="mx-auto max-w-5xl space-y-7">
-
             {/* Heading */}
             <div>
                 <div className="flex items-center gap-2 text-sm font-medium text-blue-600">
@@ -274,14 +405,16 @@ function InterviewDesigner() {
 
             {/* Error */}
             {error && (
-                <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                <div
+                    role="alert"
+                    className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+                >
                     <AlertCircle className="mt-0.5 shrink-0" size={19} />
                     {error}
                 </div>
             )}
 
             <div className="space-y-6">
-
                 {/* General settings */}
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                     <div className="mb-6 flex items-center gap-3">
@@ -299,7 +432,6 @@ function InterviewDesigner() {
                     </div>
 
                     <div className="grid gap-5 md:grid-cols-3">
-
                         <div>
                             <label htmlFor="difficulty" className="mb-2 block text-sm font-semibold text-slate-700">
                                 Interview Difficulty
@@ -491,6 +623,7 @@ function InterviewDesigner() {
                                         min="0"
                                         max="100"
                                         value={item.weight}
+                                        disabled={!selected}
                                         onChange={(event) =>
                                             handleWeightChange(
                                                 item.name,
@@ -498,7 +631,7 @@ function InterviewDesigner() {
                                             )
                                         }
                                         aria-label={`${item.name} weight`}
-                                        className="w-full cursor-pointer accent-blue-600"
+                                        className="w-full cursor-pointer accent-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
                                     />
                                 </div>
                             )
@@ -566,7 +699,7 @@ function InterviewDesigner() {
                                     Voice Configuration Check
                                 </h2>
                                 <p className="mt-1 text-xs text-slate-500">
-                                    Check whether microphone access is available.
+                                    Check microphone permission and audio input availability.
                                 </p>
                             </div>
                         </div>
@@ -574,21 +707,26 @@ function InterviewDesigner() {
                         <button
                             type="button"
                             onClick={testMicrophone}
-                            className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+                            disabled={testingMic}
+                            className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            <Mic size={17} />
-                            Test Microphone
+                            {testingMic ? (
+                                <LoaderCircle size={17} className="animate-spin" />
+                            ) : (
+                                <Mic size={17} />
+                            )}
+                            {testingMic ? 'Testing...' : 'Test Microphone'}
                         </button>
                     </div>
 
                     <div className={`mt-5 flex items-start gap-3 rounded-xl p-4 ${
-                        micStatus === 'Microphone is working.'
+                        micStatus.includes('granted and audio input')
                             ? 'bg-green-50 text-green-700'
                             : micStatus === 'Not tested'
                                 ? 'bg-slate-50 text-slate-600'
                                 : 'bg-amber-50 text-amber-700'
                     }`}>
-                        {micStatus === 'Microphone is working.'
+                        {micStatus.includes('granted and audio input')
                             ? <CheckCircle2 size={19} />
                             : <MicOff size={19} />}
                         <div>
@@ -635,13 +773,16 @@ function InterviewDesigner() {
                     </div>
 
                     {saveStatus && (
-                        <div className={`mt-5 flex items-start gap-2 rounded-xl p-4 text-sm font-medium ${
-                            saveStatus.includes('successfully')
-                                ? 'bg-green-50 text-green-700'
-                                : saveStatus.includes('No saved')
-                                    ? 'bg-blue-50 text-blue-700'
-                                    : 'bg-amber-50 text-amber-700'
-                        }`}>
+                        <div
+                            role="status"
+                            className={`mt-5 flex items-start gap-2 rounded-xl p-4 text-sm font-medium ${
+                                saveStatus.includes('successfully')
+                                    ? 'bg-green-50 text-green-700'
+                                    : saveStatus.includes('No saved')
+                                        ? 'bg-blue-50 text-blue-700'
+                                        : 'bg-amber-50 text-amber-700'
+                            }`}
+                        >
                             {saveStatus.includes('successfully')
                                 ? <CheckCircle2 size={19} />
                                 : <AlertCircle size={19} />}

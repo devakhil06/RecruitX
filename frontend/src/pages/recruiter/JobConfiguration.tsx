@@ -35,18 +35,23 @@ function JobConfiguration() {
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
 
+        const parsedSkills = skills
+            .split(',')
+            .map((skill) => skill.trim())
+            .filter((skill) => skill.length > 0)
+
         if (
             !jobTitle.trim() ||
             !company.trim() ||
             !description.trim() ||
-            !skills.trim() ||
+            parsedSkills.length === 0 ||
             !experience ||
             !qualification.trim() ||
             !assessmentType ||
             !difficulty ||
             !duration
         ) {
-            setError('Please fill in all the fields.')
+            setError('Please complete all fields and enter at least one valid skill.')
             setMessage('')
             return
         }
@@ -60,10 +65,7 @@ function JobConfiguration() {
                 title: jobTitle.trim(),
                 company_name: company.trim(),
                 description: description.trim(),
-                required_skills: skills
-                    .split(',')
-                    .map((skill) => skill.trim())
-                    .filter((skill) => skill.length > 0),
+                required_skills: parsedSkills,
                 experience_required: experience,
                 qualification: qualification.trim(),
                 assessment_type: assessmentType,
@@ -140,13 +142,13 @@ function JobConfiguration() {
 
             <form onSubmit={handleSubmit} className="space-y-6">
                 {message && (
-                    <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
+                    <div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
                         {message}
                     </div>
                 )}
 
                 {error && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                         {error}
                     </div>
                 )}
@@ -167,6 +169,7 @@ function JobConfiguration() {
                             <label className={labelClass}>Job Title</label>
                             <input
                                 type="text"
+                                required
                                 value={jobTitle}
                                 onChange={(event) => setJobTitle(event.target.value)}
                                 placeholder="e.g. Frontend Developer"
@@ -180,6 +183,7 @@ function JobConfiguration() {
                                 <Building2 className="absolute left-3 top-3.5 text-gray-400" size={17} />
                                 <input
                                     type="text"
+                                    required
                                     value={company}
                                     onChange={(event) => setCompany(event.target.value)}
                                     placeholder="Enter company name"
@@ -192,6 +196,7 @@ function JobConfiguration() {
                     <div className="mt-5">
                         <label className={labelClass}>Job Description</label>
                         <textarea
+                            required
                             value={description}
                             onChange={(event) => setDescription(event.target.value)}
                             placeholder="Describe the responsibilities, expectations and role..."
@@ -218,6 +223,7 @@ function JobConfiguration() {
                             <Code2 className="absolute left-3 top-3.5 text-gray-400" size={17} />
                             <input
                                 type="text"
+                                required
                                 value={skills}
                                 onChange={(event) => setSkills(event.target.value)}
                                 placeholder="React, TypeScript, JavaScript"
@@ -233,6 +239,7 @@ function JobConfiguration() {
                         <div>
                             <label className={labelClass}>Minimum Experience</label>
                             <select
+                                required
                                 value={experience}
                                 onChange={(event) => setExperience(event.target.value)}
                                 className={inputClass}
@@ -249,6 +256,7 @@ function JobConfiguration() {
                             <label className={labelClass}>Required Qualification</label>
                             <input
                                 type="text"
+                                required
                                 value={qualification}
                                 onChange={(event) => setQualification(event.target.value)}
                                 placeholder="e.g. B.Tech in Computer Science"
@@ -273,6 +281,7 @@ function JobConfiguration() {
                         <div>
                             <label className={labelClass}>Assessment Type</label>
                             <select
+                                required
                                 value={assessmentType}
                                 onChange={(event) => setAssessmentType(event.target.value)}
                                 className={inputClass}
@@ -288,6 +297,7 @@ function JobConfiguration() {
                         <div>
                             <label className={labelClass}>Difficulty Level</label>
                             <select
+                                required
                                 value={difficulty}
                                 onChange={(event) => setDifficulty(event.target.value)}
                                 className={inputClass}
@@ -305,6 +315,7 @@ function JobConfiguration() {
                         <div className="relative">
                             <Clock className="absolute left-3 top-3.5 text-gray-400" size={17} />
                             <select
+                                required
                                 value={duration}
                                 onChange={(event) => setDuration(event.target.value)}
                                 className={`${inputClass} pl-10 sm:max-w-md`}
