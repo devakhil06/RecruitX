@@ -55,26 +55,53 @@ def dispatch_pending_events():
             event.attempts += 1
 
             try:
-                if event.event_type != "resume.uploaded":
+                payload = json.loads(event.payload)
+
+                if event.event_type == "resume.uploaded":
+                    resume_id = payload.get("resume_id")
+
+                    if (
+                        not isinstance(resume_id, int)
+                        or isinstance(resume_id, bool)
+                    ):
+                        raise ValueError("Invalid or missing resume_id")
+
+                    celery_app.send_task(
+                        "app.tasks.resume_tasks.process_resume",
+                        args=[resume_id],
+                        task_id=str(event.event_id),
+                    )
+
+                elif event.event_type == "email.send":
+                    required_fields = (
+                        "to_email",
+                        "subject",
+                        "body",
+                    )
+
+                    if not all(
+                        isinstance(payload.get(field), str)
+                        and payload[field].strip()
+                        for field in required_fields
+                    ):
+                        raise ValueError(
+                            "Email event has missing or invalid fields"
+                        )
+
+                    celery_app.send_task(
+                        "app.tasks.email_tasks.send_email_task",
+                        args=[
+                            payload["to_email"],
+                            payload["subject"],
+                            payload["body"],
+                        ],
+                        task_id=str(event.event_id),
+                    )
+
+                else:
                     raise ValueError(
                         f"Unsupported event type: {event.event_type}"
                     )
-
-                payload = json.loads(event.payload)
-
-                resume_id = payload.get("resume_id")
-
-                if (
-                    not isinstance(resume_id, int)
-                    or isinstance(resume_id, bool)
-                ):
-                    raise ValueError("Invalid or missing resume_id")
-
-                celery_app.send_task(
-                    "app.tasks.resume_tasks.process_resume",
-                    args=[resume_id],
-                    task_id=str(event.event_id),
-                )
 
                 event.status = "published"
                 event.processed_at = datetime.now(timezone.utc)

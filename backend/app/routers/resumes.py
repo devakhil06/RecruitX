@@ -144,24 +144,7 @@ async def upload_resume(
     finally:
         await file.close()
 
-    # Queue background processing AFTER database commit
-    task_queued = False
-    task_id = None
-
-    try:
-        task_result = celery_app.send_task(
-            "app.tasks.resume_tasks.process_resume",
-            args=[new_resume.id]
-        )
-
-        task_id = task_result.id
-        task_queued = True
-
-    except Exception:
-        logger.exception(
-            "Resume uploaded, but background processing could not be queued"
-        )
-
+    # Background processing will be handled by the transactional outbox.
     return {
         "message": "Resume uploaded successfully",
         "resume": {
@@ -170,8 +153,7 @@ async def upload_resume(
             "uploaded_at": new_resume.uploaded_at
         },
         "processing_status": "pending",
-        "task_queued": task_queued,
-        "task_id": task_id
+        "outbox_event_created": True
     }
 
 

@@ -20,6 +20,7 @@ celery_app = Celery(
     include=[
         "app.tasks.resume_tasks",
         "app.tasks.outbox_tasks",
+        "app.tasks.email_tasks",
     ]
 )
 
