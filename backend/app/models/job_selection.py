@@ -19,7 +19,7 @@ class JobSelection(Base):
         UniqueConstraint(
             "candidate_id",
             "job_id",
-            name="uq_candidate_job_selection"
+            name="uq_candidate_job_selection",
         ),
     )
 
@@ -29,29 +29,39 @@ class JobSelection(Base):
         Integer,
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
-        index=True
+        index=True,
     )
 
     job_id = Column(
         Integer,
         ForeignKey("jobs.id", ondelete="CASCADE"),
         nullable=False,
-        index=True
+        index=True,
     )
 
     selection_status = Column(
         String(30),
         nullable=False,
-        default="selected"
+        default="selected",
+    )
+
+    scheduled_interview_at = Column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    reminder_sent_at = Column(
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     created_at = Column(
         DateTime(timezone=True),
-        server_default=func.now()
+        server_default=func.now(),
     )
 
     updated_at = Column(
         DateTime(timezone=True),
         server_default=func.now(),
-        onupdate=func.now()
+        onupdate=func.now(),
     )

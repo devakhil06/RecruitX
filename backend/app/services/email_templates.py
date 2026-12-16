@@ -1,4 +1,3 @@
-
 def candidate_invitation(
     candidate_name: str,
     job_title: str,
@@ -34,6 +33,38 @@ Hello {candidate_name},
 
 Your interview link for the position of {job_title}
 is ready.
+
+Join your interview using the following link:
+
+{interview_url}
+
+Please check your microphone and internet connection
+before starting.
+
+Best regards,
+RecruitX Recruitment Team
+"""
+
+    return subject, body.strip()
+
+
+def interview_reminder_notification(
+    candidate_name: str,
+    job_title: str,
+    scheduled_at: str,
+    interview_url: str,
+):
+    subject = f"Interview Reminder - {job_title}"
+
+    body = f"""
+Hello {candidate_name},
+
+This is a reminder that your interview for the
+position of {job_title} is scheduled within the next
+24 hours.
+
+Scheduled interview time:
+{scheduled_at}
 
 Join your interview using the following link:
 

@@ -88,15 +88,48 @@ def dispatch_pending_events():
                             "Email event has missing or invalid fields"
                         )
 
-                    celery_app.send_task(
-                        "app.tasks.email_tasks.send_email_task",
-                        args=[
-                            payload["to_email"],
-                            payload["subject"],
-                            payload["body"],
-                        ],
-                        task_id=str(event.event_id),
-                    )
+                    if payload.get("email_type") == "interview_reminder":
+                        candidate_id = payload.get("candidate_id")
+                        job_id = payload.get("job_id")
+                        scheduled_at = payload.get("scheduled_at")
+
+                        if (
+                            not isinstance(candidate_id, int)
+                            or isinstance(candidate_id, bool)
+                            or not isinstance(job_id, int)
+                            or isinstance(job_id, bool)
+                            or not isinstance(scheduled_at, str)
+                            or not scheduled_at.strip()
+                        ):
+                            raise ValueError(
+                                "Interview reminder has invalid "
+                                "candidate_id, job_id, or scheduled_at"
+                            )
+
+                        celery_app.send_task(
+                            "app.tasks.interview_reminder_email_tasks."
+                            "send_interview_reminder_email",
+                            args=[
+                                candidate_id,
+                                job_id,
+                                scheduled_at,
+                                payload["to_email"],
+                                payload["subject"],
+                                payload["body"],
+                            ],
+                            task_id=str(event.event_id),
+                        )
+
+                    else:
+                        celery_app.send_task(
+                            "app.tasks.email_tasks.send_email_task",
+                            args=[
+                                payload["to_email"],
+                                payload["subject"],
+                                payload["body"],
+                            ],
+                            task_id=str(event.event_id),
+                        )
 
                 else:
                     raise ValueError(

@@ -21,6 +21,8 @@ celery_app = Celery(
         "app.tasks.resume_tasks",
         "app.tasks.outbox_tasks",
         "app.tasks.email_tasks",
+        "app.tasks.interview_reminder_tasks",
+        "app.tasks.interview_reminder_email_tasks",
     ]
 )
 
@@ -66,6 +68,10 @@ celery_app.conf.update(
         "dispatch-pending-outbox-events": {
             "task": "app.tasks.outbox_tasks.dispatch_pending_events",
             "schedule": 15.0,
-        }
-    },
+        },
+        "send-interview-reminders": {
+            "task": "app.tasks.interview_reminder_tasks.send_interview_reminders",
+            "schedule": 60.0,
+        },
+    }
 )
