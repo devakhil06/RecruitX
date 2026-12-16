@@ -22,3 +22,6 @@ uvicorn==0.55.0
 PyMuPDF==2.2
 spacy==3.8.21
 celery[redis]==5.5.3
+
+pytest
+httpx

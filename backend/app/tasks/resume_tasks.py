@@ -13,12 +13,37 @@ from app.models.resume import Resume
 from app.models.resume_profile import ResumeProfile
 from app.models.user import User
 from app.models.outbox_event import OutboxEvent
+from app.models.rpa_automation_log import RPAAutomationLog
 from app.services.resume_parser import extract_pdf_text
 from app.services.resume_nlp import extract_candidate_information
 from app.services.email_templates import validation_notification
 
 
 logger = logging.getLogger(__name__)
+
+
+def finish_rpa_log(db, log_id, status, error=None):
+    """Update an RPA execution log without interrupting the main task."""
+
+    if log_id is None:
+        return
+
+    try:
+        log = (
+            db.query(RPAAutomationLog)
+            .filter(RPAAutomationLog.id == log_id)
+            .first()
+        )
+
+        if log:
+            log.status = status
+            log.completed_at = datetime.now(timezone.utc)
+            log.error_message = str(error)[:2000] if error else None
+            db.commit()
+
+    except Exception:
+        db.rollback()
+        logger.exception("Could not update RPA log %s", log_id)
 
 
 @celery_app.task(
@@ -32,8 +57,34 @@ def process_resume(self, resume_id: int):
 
     lock_connection = None
     lock_acquired = False
+    rpa_log_id = None
 
     try:
+        # Create one execution record for this attempt.
+        try:
+            rpa_log = RPAAutomationLog(
+                task_type="resume.process",
+                entity_type="resume",
+                entity_id=resume_id,
+                status="running",
+                attempts=self.request.retries + 1,
+                started_at=datetime.now(timezone.utc),
+            )
+
+            db.add(rpa_log)
+            db.commit()
+            db.refresh(rpa_log)
+
+            rpa_log_id = rpa_log.id
+
+        except Exception:
+            db.rollback()
+            logger.exception(
+                "Could not create RPA log for resume %s",
+                resume_id
+            )
+
+        # Acquire the existing PostgreSQL advisory lock.
         lock_connection = engine.connect()
 
         lock_acquired = lock_connection.execute(
@@ -42,6 +93,8 @@ def process_resume(self, resume_id: int):
         ).scalar()
 
         if not lock_acquired:
+            finish_rpa_log(db, rpa_log_id, "skipped")
+
             return {
                 "status": "already_processing",
                 "resume_id": resume_id
@@ -54,6 +107,8 @@ def process_resume(self, resume_id: int):
         )
 
         if not resume:
+            finish_rpa_log(db, rpa_log_id, "skipped")
+
             return {
                 "status": "not_found",
                 "resume_id": resume_id
@@ -76,11 +131,14 @@ def process_resume(self, resume_id: int):
                 resume_id=resume_id,
                 processing_status="pending"
             )
+
             db.add(profile)
             db.commit()
             db.refresh(profile)
 
         if profile.processing_status in ("completed", "needs_ocr"):
+            finish_rpa_log(db, rpa_log_id, "skipped")
+
             return {
                 "status": "already_processed",
                 "resume_id": resume_id,
@@ -91,6 +149,7 @@ def process_resume(self, resume_id: int):
         profile.processing_error = None
         db.commit()
 
+        # Extract PDF text.
         pdf_data = extract_pdf_text(resume.file_path)
 
         if pdf_data["status"] == "needs_ocr":
@@ -105,11 +164,14 @@ def process_resume(self, resume_id: int):
 
             db.commit()
 
+            finish_rpa_log(db, rpa_log_id, "needs_ocr")
+
             return {
                 "status": "needs_ocr",
                 "resume_id": resume_id
             }
 
+        # Extract candidate information using NLP.
         nlp_data = extract_candidate_information(
             pdf_data["extracted_text"]
         )
@@ -124,7 +186,7 @@ def process_resume(self, resume_id: int):
         profile.processing_error = None
         profile.processed_at = datetime.now(timezone.utc)
 
-        # Create the email event in the same transaction.
+        # Create the validation email event in the same transaction.
         if candidate and candidate.email and candidate.is_active:
             subject, body = validation_notification(
                 candidate_name=candidate.full_name,
@@ -156,6 +218,8 @@ def process_resume(self, resume_id: int):
                 candidate.id
             )
 
+        finish_rpa_log(db, rpa_log_id, "completed")
+
         return {
             "status": "completed",
             "resume_id": resume_id,
@@ -171,6 +235,7 @@ def process_resume(self, resume_id: int):
     except Exception as error:
         db.rollback()
 
+        # Preserve the existing resume failure tracking.
         try:
             profile = (
                 db.query(ResumeProfile)
@@ -186,6 +251,24 @@ def process_resume(self, resume_id: int):
 
         except Exception:
             db.rollback()
+            logger.exception(
+                "Could not update failed resume profile %s",
+                resume_id
+            )
+
+        # Record whether Celery will retry this execution.
+        log_status = (
+            "retrying"
+            if self.request.retries < self.max_retries
+            else "failed"
+        )
+
+        finish_rpa_log(
+            db,
+            rpa_log_id,
+            log_status,
+            error
+        )
 
         raise self.retry(exc=error)
 
@@ -201,10 +284,13 @@ def process_resume(self, resume_id: int):
                             {"resume_id": resume_id}
                         )
                         lock_connection.commit()
+
                 except Exception:
                     lock_connection.invalidate()
                     raise
+
                 finally:
                     lock_connection.close()
+
         finally:
             db.close()

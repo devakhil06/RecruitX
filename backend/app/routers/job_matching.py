@@ -52,7 +52,8 @@ def get_job_recommendations(
     # Prepare the candidate profile for matching.
     candidate_profile = {
         "skills": profile.skills or [],
-        "projects": profile.projects or []
+        "projects": profile.projects or [],
+        "experience": profile.experience or []
     }
 
     # Retrieve jobs created by recruiters.
